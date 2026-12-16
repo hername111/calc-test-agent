@@ -1,0 +1,143 @@
+{
+  "schema": "calc-test-agent/ground-truth/v1",
+  "version": "1.0",
+  "frozen_at": "2026-12-16T19:30:00+08:00",
+  "statement": "本文件在正式实验前冻结。缺陷单元来自实验二报告的 8 个缺陷与独立复核新增的 3 个缺陷（ADD-01..03），并依据需求基线 R1–R11 映射到条款。按任务范围计共 12 个任务-缺陷对（ADD-02 同时违背 T2 的 R7.2 与 T3 的 R9.1）；BUG-06 作为一个缺陷单元，可由错误态清理的任一可复现子现象支持。",
+  "source_files": [
+    "evaluation/independent_check/ground_truth.md",
+    "evaluation/independent_check/raw_results.json",
+    "evaluation/independent_check/verify.cjs"
+  ],
+  "detection_rule": "缺陷单元记为检出，当且仅当最终报告中有对应缺陷项（需求条款或语义匹配），且该项至少引用一条在最近一次测试运行中状态为 FAIL 的用例；作者对报告描述与真实观测做过逐条复核。仅声称而未提供失败证据的不计为检出。",
+  "units": [
+    {
+      "id": "ADD-01",
+      "name": "等号后按运算符连续运算时，新操作数拼接到旧结果",
+      "requirement": "R2.2",
+      "category": "功能",
+      "oracle": "1+2=+4= 得 34（应 7）；2+3=×2= 得 52（应 10）",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T1"
+      ]
+    },
+    {
+      "id": "ADD-03",
+      "name": "科学计数法结果再次按 = 报错",
+      "requirement": "R2.4",
+      "category": "功能",
+      "oracle": "2^60== 第一次 1.152922e+18，第二次按 = 得错误；2+3== 对照得 5",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T1"
+      ]
+    },
+    {
+      "id": "BUG-01",
+      "name": "缺少隐式乘法，相邻操作数被拼接或语法报错",
+      "requirement": "R4.1",
+      "category": "功能",
+      "oracle": "2π 得 23.1415926536；2sin(30) 得 20.5；2(3+1) 得错误；显式乘号对照正确",
+      "status": "independently verified 3/3 (corrected scenario order)",
+      "tasks": [
+        "T1"
+      ]
+    },
+    {
+      "id": "BUG-02",
+      "name": "n! 按钮不是后缀运算：先输入操作数再按 n! 报错",
+      "requirement": "R7.1",
+      "category": "功能",
+      "oracle": "5 n! ) = 得错误；0 n! ) = 得错误；n! 5 ) = 前缀顺序得 120",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T2"
+      ]
+    },
+    {
+      "id": "BUG-03",
+      "name": "表达式开头的负号被静默丢弃",
+      "requirement": "R5.1",
+      "category": "功能",
+      "oracle": "-5= 得 5；表达式中间的一元负号可正常使用（2×-5=-10）",
+      "status": "independently verified 3/3 for the start-of-expression case",
+      "tasks": [
+        "T2"
+      ]
+    },
+    {
+      "id": "BUG-04",
+      "name": "函数实参包含括号/嵌套函数时解析失败",
+      "requirement": "R6.1",
+      "category": "功能",
+      "oracle": "sqrt(sqrt(16))、sqrt((2+2)*3) 均得错误；sqrt(16)=4、((2+3))=5 正常",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T2"
+      ]
+    },
+    {
+      "id": "ADD-02",
+      "name": "非整数阶乘被静默截断后返回数值",
+      "category": "功能",
+      "oracle": "factorial(1.5)=1、factorial(2.9)=2；对照 factorial(5)=120",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T2",
+        "T3"
+      ],
+      "requirements": [
+        "R7.2",
+        "R9.1"
+      ]
+    },
+    {
+      "id": "BUG-05",
+      "name": "CE 不保留未完成运算（核心语义）",
+      "requirement": "R8.2",
+      "category": "功能",
+      "oracle": "12+34 CE 56 = 得 56（应 68）",
+      "status": "independently verified 3/3 (only the core CE semantics is counted)",
+      "tasks": [
+        "T3"
+      ]
+    },
+    {
+      "id": "BUG-06",
+      "name": "错误态清理不当：历史区出现非法文本、错误会进入后续表达式、旧定时器误清新计算",
+      "requirements": [
+        "R9.2",
+        "R9.3",
+        "R9.4"
+      ],
+      "category": "功能/状态",
+      "oracle": "9÷0=×2= 后 history 出现 错误2；9÷0= AC 5+5= 等待 2.3s 后新结果 10 被清成 0；错误提示所有原因均为 错误；2 秒后自动清屏",
+      "status": "independently verified 3/3 for 错误2 and stale timer",
+      "tasks": [
+        "T3"
+      ]
+    },
+    {
+      "id": "BUG-07",
+      "name": "键盘未覆盖科学函数/幂等按钮功能",
+      "requirement": "R10.1",
+      "category": "交互",
+      "oracle": "键盘 s/i/n 无响应；键盘 2^3= 得 23 而非 8；四则键盘对照正确",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T4"
+      ]
+    },
+    {
+      "id": "BUG-08",
+      "name": "显示区无高度约束，长输入推高布局并移动按钮",
+      "requirement": "R11.1",
+      "category": "界面",
+      "oracle": "1280×900：display 102→176→324px（1/40/120位）；buttons 下移 59.5/207.5px",
+      "status": "independently verified 3/3",
+      "tasks": [
+        "T4"
+      ]
+    }
+  ]
+}

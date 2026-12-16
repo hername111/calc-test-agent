@@ -1,0 +1,980 @@
+{
+  "schema": "calc-test-agent/trace/v1",
+  "condition": "oneshot",
+  "repeat": 3,
+  "task_id": "T2",
+  "task": {
+    "id": "T2",
+    "title": "科学函数、负数与复合参数",
+    "goal": "验证科学函数、角度/弧度模式、负数与一元负号、复合参数及阶乘是否符合 R3、R5、R6、R7。",
+    "scope": [
+      "R3.1",
+      "R3.2",
+      "R3.3",
+      "R5.1",
+      "R5.2",
+      "R6.1",
+      "R7.1",
+      "R7.2",
+      "R7.3"
+    ],
+    "focus": "覆盖三角、对数、开方、绝对值、阶乘在角度/弧度模式下的正常与边界输入；覆盖负数、一元负号、嵌套函数与复合括号；检查阶乘按钮的输入顺序、定义域与溢出处理。",
+    "max_steps": 12,
+    "max_test_runs": 6
+  },
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "started_at": 1797420734.9044068,
+  "ended_at": 1797420878.2319157,
+  "duration_ms": 143327,
+  "status": "finished",
+  "finish_success": true,
+  "error": null,
+  "llm_call_count": 1,
+  "run_tests_count": 1,
+  "usage": {
+    "prompt_tokens": 6846,
+    "completion_tokens": 29541,
+    "total_tokens": 36387
+  },
+  "final_report": {
+    "task_id": "T2",
+    "scope": [
+      "R3.1",
+      "R3.2",
+      "R3.3",
+      "R5.1",
+      "R5.2",
+      "R6.1",
+      "R7.1",
+      "R7.2",
+      "R7.3"
+    ],
+    "summary": "围绕 R3.1/R3.2/R3.3、R5.1/R5.2、R6.1、R7.1/R7.2/R7.3 生成 40 个界面级用例：覆盖 sin/cos/tan/log/ln/√/|x|/n! 的角度与弧度求值、函数按钮交互与模式指示切换、负数与一元负号（开头/运算符后/左括号后）、负号与幂和函数的组合、嵌套函数与复合括号参数、阶乘的输入方式/定义域/溢出。共发现 4 类缺陷：表达式开头的一元负号被静默丢弃（-5 得 5、-5^2 得 25）；函数参数被正则截断导致所有嵌套函数/嵌套括号参数报“错误”；n! 实现为前缀 factorial( 而非后缀一元运算（5 n! = 报错）；阶乘对非整数输入返回数值（2.5! 得 2）而非错误提示。负数阶乘与 171! 溢出处理符合要求。",
+    "defects": [
+      {
+        "title": "表达式开头按 - 时一元负号被静默丢弃（-5 得到 5，-5^2 得到 25）",
+        "requirement": "R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 - 应得到负号，例如 -5、10 - (-3)；负号不得被静默丢弃。（同源行为亦影响 R5.2 负号与幂运算的组合）",
+        "steps": "用例 R5.1-leading-minus-5：初始状态点击 '-'，读取状态；再点击 '5'，读取状态；点击 '='。用例 R5.2-leading-minus-power-5-squared：初始状态点击 '-'、'5'、'x^y'、'2'、'='。",
+        "expected": "-5 应作为负号参与表达式（current 显示负号，按 = 结果为 -5）；-5^2 按常规约定为 -(5^2) = -25。",
+        "actual": "点击 '-' 后 current 仍为 '0'（仅 history 临时出现 '0 - '），随后按 '5' 时把 '0' 直接替换为 '5'，按 '=' 显示 5；第二例按 '=' 显示 25。负号完全丢失。",
+        "evidence": [
+          "R5.1-leading-minus-5",
+          "R5.2-leading-minus-power-5-squared"
+        ]
+      },
+      {
+        "title": "函数参数中的嵌套函数/嵌套括号被截断，复合参数一律显示“错误”",
+        "requirement": "R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 √(√16)、√((2+2)×3)、sin(30+cos(60))",
+        "steps": "分别通过按钮输入：'√' '√' '1' '6' ')' ')' '='；'√' '(' '2' '+' '2' ')' '×' '3' ')' '='；'sin' '3' '0' '+' 'cos' '6' '0' ')' ')' '='；'√' '|x|' '-' '1' '6' ')' ')' '='。",
+        "expected": "√(√16) = 2；√((2+2)×3) ≈ 3.4641016151；sin(30+cos(60))（角度模式）≈ 0.5075383629；√(|-16|) = 4。",
+        "actual": "四个用例按 = 后 current 均为“错误”。原因可由界面行为观察：函数的参数正则 /func\\(([^)]+)\\)/ 在参数内部的第一个右括号处截断（如 'sqrt(sqrt(16)'、'sin(30 + cos(60)'），剩余右括号导致表达式语法不合法而报错。",
+        "evidence": [
+          "R6.1-sqrt-of-sqrt-16",
+          "R6.1-sqrt-of-compound-paren",
+          "R6.1-sin-30-plus-cos-60",
+          "R6.1-sqrt-abs-negative-16"
+        ]
+      },
+      {
+        "title": "n! 按钮实现为前缀 factorial( 而非后缀一元运算，5 后按 n! 无法得到 120",
+        "requirement": "R7.1 n! 是后缀一元运算：先输入一个操作数，再按 n!，应得到该操作数的阶乘；0! = 1。（R3.2 指明阶乘按钮交互见 R7）",
+        "steps": "用例 R7.1-factorial-postfix-5：点击 '5' → 点击 'n!' → 读取状态 → 点击 '='。用例 R7.1-factorial-postfix-0：点击 '0' → 点击 'n!' → 点击 '='。",
+        "expected": "按 n! 后即对 5 求阶乘并（按 = 后）显示 120；0 后按 n! 显示 1。",
+        "actual": "点击 n! 后 current 变为 '5factorial('（0 时为 '0factorial('），即把阶乘当作前缀函数插入；按 = 显示“错误”。只有当用户改用“先按 n! 再输入操作数并补右括号”的前缀顺序（如 factorial(5)）才能得到 120（用例 R3.1-factorial-prefix-5 通过），与 R7.1 规定的后缀交互不符。",
+        "evidence": [
+          "R7.1-factorial-postfix-5",
+          "R7.1-factorial-postfix-0"
+        ]
+      },
+      {
+        "title": "阶乘对非整数输入返回任意数值而非错误提示（2.5! 显示 2）",
+        "requirement": "R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值",
+        "steps": "用例 R7.2-factorial-noninteger-2.5：点击 'n!'、'2'、'.'、'5'、')'（current 为 'factorial(2.5)'），点击 '='，读取状态。",
+        "expected": "对非整数 2.5 求阶乘应显示错误提示，不返回数值。",
+        "actual": "按 = 后 current 显示 '2'（实现用 for (i = 2; i <= n; i++) 循环，n=2.5 时乘到 2 即停止，等价于 floor(2.5)!），未给出任何错误提示。负数阶乘（factorial(-3)，用例 R7.2-factorial-negative-3）则正确报“错误”。",
+        "evidence": [
+          "R7.2-factorial-noninteger-2.5"
+        ]
+      }
+    ],
+    "submitted_at": "2026-12-16T19:33:50+0800",
+    "last_run_summary": {
+      "total": 40,
+      "passed": 31,
+      "failed": 9,
+      "all_executed": true
+    }
+  },
+  "last_run": {
+    "schema": "calc-test-agent/run/v1",
+    "started_at": "2026-12-16T11:33:51.026Z",
+    "test_file": "<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js",
+    "infrastructure_error": null,
+    "cases": [
+      {
+        "name": "R3.2-sin-button-shows-name-and-paren",
+        "status": "passed",
+        "duration_ms": 819,
+        "error": null,
+        "notes": [
+          {
+            "name": "after sin click",
+            "value": {
+              "current": "sin(",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after 30)",
+            "value": {
+              "current": "sin(30)",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after =",
+            "value": {
+              "current": "0.5",
+              "history": "sin(30)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.2-all-function-buttons-show-name-and-paren",
+        "status": "passed",
+        "duration_ms": 2765,
+        "error": null,
+        "notes": [
+          {
+            "name": "function button displays",
+            "value": [
+              [
+                "sin",
+                "sin("
+              ],
+              [
+                "cos",
+                "cos("
+              ],
+              [
+                "tan",
+                "tan("
+              ],
+              [
+                "log",
+                "log("
+              ],
+              [
+                "ln",
+                "ln("
+              ],
+              [
+                "√",
+                "sqrt("
+              ],
+              [
+                "|x|",
+                "abs("
+              ],
+              [
+                "n!",
+                "factorial("
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "R3.1-sin-deg-30",
+        "status": "passed",
+        "duration_ms": 615,
+        "error": null,
+        "notes": [
+          {
+            "name": "sin(30) deg",
+            "value": {
+              "current": "0.5",
+              "history": "sin(30)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-sin-deg-90",
+        "status": "passed",
+        "duration_ms": 480,
+        "error": null,
+        "notes": [
+          {
+            "name": "sin(90) deg",
+            "value": {
+              "current": "1",
+              "history": "sin(90)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-cos-deg-60",
+        "status": "passed",
+        "duration_ms": 854,
+        "error": null,
+        "notes": [
+          {
+            "name": "cos(60) deg",
+            "value": {
+              "current": "0.5",
+              "history": "cos(60)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-cos-deg-0",
+        "status": "passed",
+        "duration_ms": 448,
+        "error": null,
+        "notes": [
+          {
+            "name": "cos(0) deg",
+            "value": {
+              "current": "1",
+              "history": "cos(0)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-tan-deg-45",
+        "status": "passed",
+        "duration_ms": 480,
+        "error": null,
+        "notes": [
+          {
+            "name": "tan(45) deg",
+            "value": {
+              "current": "1",
+              "history": "tan(45)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-tan-deg-0",
+        "status": "passed",
+        "duration_ms": 479,
+        "error": null,
+        "notes": [
+          {
+            "name": "tan(0) deg",
+            "value": {
+              "current": "0",
+              "history": "tan(0)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-log-100",
+        "status": "passed",
+        "duration_ms": 742,
+        "error": null,
+        "notes": [
+          {
+            "name": "log(100)",
+            "value": {
+              "current": "2",
+              "history": "log(100)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-log-1000",
+        "status": "passed",
+        "duration_ms": 857,
+        "error": null,
+        "notes": [
+          {
+            "name": "log(1000)",
+            "value": {
+              "current": "3",
+              "history": "log(1000)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-ln-e",
+        "status": "passed",
+        "duration_ms": 442,
+        "error": null,
+        "notes": [
+          {
+            "name": "ln(e)",
+            "value": {
+              "current": "1",
+              "history": "ln(e)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-ln-1",
+        "status": "passed",
+        "duration_ms": 424,
+        "error": null,
+        "notes": [
+          {
+            "name": "ln(1)",
+            "value": {
+              "current": "0",
+              "history": "ln(1)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-sqrt-9",
+        "status": "passed",
+        "duration_ms": 450,
+        "error": null,
+        "notes": [
+          {
+            "name": "sqrt(9)",
+            "value": {
+              "current": "3",
+              "history": "sqrt(9)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-sqrt-2",
+        "status": "passed",
+        "duration_ms": 542,
+        "error": null,
+        "notes": [
+          {
+            "name": "sqrt(2)",
+            "value": {
+              "current": "1.4142135624",
+              "history": "sqrt(2)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-abs-negative-5",
+        "status": "passed",
+        "duration_ms": 533,
+        "error": null,
+        "notes": [
+          {
+            "name": "abs(-5)",
+            "value": {
+              "current": "5",
+              "history": "abs( - 5)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-abs-expression-3-minus-7",
+        "status": "passed",
+        "duration_ms": 550,
+        "error": null,
+        "notes": [
+          {
+            "name": "abs(3-7)",
+            "value": {
+              "current": "4",
+              "history": "abs(3 - 7)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-sqrt-compound-16-plus-9",
+        "status": "passed",
+        "duration_ms": 616,
+        "error": null,
+        "notes": [
+          {
+            "name": "sqrt(16+9)",
+            "value": {
+              "current": "5",
+              "history": "sqrt(16 + 9)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.1-factorial-prefix-5",
+        "status": "passed",
+        "duration_ms": 476,
+        "error": null,
+        "notes": [
+          {
+            "name": "factorial(5)",
+            "value": {
+              "current": "120",
+              "history": "factorial(5)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.3-mode-toggle-indicator",
+        "status": "passed",
+        "duration_ms": 591,
+        "error": null,
+        "notes": [
+          {
+            "name": "initial mode",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after toggle to rad",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "弧度模式"
+            }
+          },
+          {
+            "name": "after toggle back to deg",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.3-sin-rad-30",
+        "status": "passed",
+        "duration_ms": 979,
+        "error": null,
+        "notes": [
+          {
+            "name": "deg sin(30)",
+            "value": {
+              "current": "0.5",
+              "history": "sin(30)",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "rad sin(30)",
+            "value": {
+              "current": "-0.9880316241",
+              "history": "sin(30)",
+              "mode": "弧度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.3-cos-rad-pi",
+        "status": "passed",
+        "duration_ms": 565,
+        "error": null,
+        "notes": [
+          {
+            "name": "rad cos(pi)",
+            "value": {
+              "current": "-1",
+              "history": "cos(π)",
+              "mode": "弧度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R3.3-tan-rad-45",
+        "status": "passed",
+        "duration_ms": 575,
+        "error": null,
+        "notes": [
+          {
+            "name": "rad tan(45)",
+            "value": {
+              "current": "1.6197751905",
+              "history": "tan(45)",
+              "mode": "弧度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.1-leading-minus-5",
+        "status": "failed",
+        "duration_ms": 419,
+        "error": "AssertionError [ERR_ASSERTION]: 期望约为 -5，实际显示 \"5\"\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:12:10)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:290:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after leading minus",
+            "value": {
+              "current": "0",
+              "history": "0 -",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after digit 5",
+            "value": {
+              "current": "5",
+              "history": "0 -",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "result of -5",
+            "value": {
+              "current": "5",
+              "history": "5",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.1-ten-minus-negative-three",
+        "status": "passed",
+        "duration_ms": 961,
+        "error": null,
+        "notes": [
+          {
+            "name": "10 - (-3)",
+            "value": {
+              "current": "13",
+              "history": "10 - ( - 3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.1-eight-minus-minus-three",
+        "status": "passed",
+        "duration_ms": 695,
+        "error": null,
+        "notes": [
+          {
+            "name": "8 - -3",
+            "value": {
+              "current": "11",
+              "history": "8 -  - 3",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.1-negative-in-parens",
+        "status": "passed",
+        "duration_ms": 547,
+        "error": null,
+        "notes": [
+          {
+            "name": "(-5)",
+            "value": {
+              "current": "-5",
+              "history": "( - 5)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.2-power-negative-exponent",
+        "status": "passed",
+        "duration_ms": 625,
+        "error": null,
+        "notes": [
+          {
+            "name": "2^-3",
+            "value": {
+              "current": "0.125",
+              "history": "2 ^  - 3",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.2-negative-base-power",
+        "status": "passed",
+        "duration_ms": 642,
+        "error": null,
+        "notes": [
+          {
+            "name": "(-2)^3",
+            "value": {
+              "current": "-8",
+              "history": "( - 2) ^ 3",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.2-leading-minus-power-5-squared",
+        "status": "failed",
+        "duration_ms": 495,
+        "error": "AssertionError [ERR_ASSERTION]: 期望约为 -25，实际显示 \"25\"\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:12:10)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:346:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "-5^2",
+            "value": {
+              "current": "25",
+              "history": "5 ^ 2",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R5.2-sin-negative-30-deg",
+        "status": "passed",
+        "duration_ms": 650,
+        "error": null,
+        "notes": [
+          {
+            "name": "sin(-30) deg",
+            "value": {
+              "current": "-0.5",
+              "history": "sin( - 30)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R6.1-sqrt-of-sqrt-16",
+        "status": "failed",
+        "duration_ms": 645,
+        "error": "AssertionError [ERR_ASSERTION]: 显示值无法解析为有限数字: \"错误\"\n    at parseNum (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:5:10)\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:10:13)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:366:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "sqrt(sqrt(16))",
+            "value": {
+              "current": "错误",
+              "history": "sqrt(sqrt(16))",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R6.1-sqrt-of-compound-paren",
+        "status": "failed",
+        "duration_ms": 946,
+        "error": "AssertionError [ERR_ASSERTION]: 显示值无法解析为有限数字: \"错误\"\n    at parseNum (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:5:10)\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:10:13)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:375:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "sqrt((2+2)*3)",
+            "value": {
+              "current": "错误",
+              "history": "sqrt((2 + 2) * 3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R6.1-sin-30-plus-cos-60",
+        "status": "failed",
+        "duration_ms": 987,
+        "error": "AssertionError [ERR_ASSERTION]: 显示值无法解析为有限数字: \"错误\"\n    at parseNum (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:5:10)\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:10:13)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:385:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "sin(30+cos(60)) deg",
+            "value": {
+              "current": "错误",
+              "history": "sin(30 + cos(60))",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R6.1-sqrt-abs-negative-16",
+        "status": "failed",
+        "duration_ms": 748,
+        "error": "AssertionError [ERR_ASSERTION]: 显示值无法解析为有限数字: \"错误\"\n    at parseNum (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:5:10)\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:10:13)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:394:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "sqrt(abs(-16))",
+            "value": {
+              "current": "错误",
+              "history": "sqrt(abs( - 16))",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R7.1-factorial-postfix-5",
+        "status": "failed",
+        "duration_ms": 425,
+        "error": "AssertionError [ERR_ASSERTION]: 显示值无法解析为有限数字: \"错误\"\n    at parseNum (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:5:10)\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:10:13)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:409:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after 5 then n!",
+            "value": {
+              "current": "5factorial(",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "result of 5!",
+            "value": {
+              "current": "错误",
+              "history": "5factorial(",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R7.1-factorial-postfix-0",
+        "status": "failed",
+        "duration_ms": 455,
+        "error": "AssertionError [ERR_ASSERTION]: 显示值无法解析为有限数字: \"错误\"\n    at parseNum (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:5:10)\n    at assertApprox (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:10:13)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:422:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after 0 then n!",
+            "value": {
+              "current": "0factorial(",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "result of 0!",
+            "value": {
+              "current": "错误",
+              "history": "0factorial(",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R7.2-factorial-noninteger-2.5",
+        "status": "failed",
+        "duration_ms": 642,
+        "error": "AssertionError [ERR_ASSERTION]: factorial(2.5): 期望显示错误提示，实际显示 \"2\"\n    at assertErrorState (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:20:10)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T2\\r3\\tests.js:436:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "expression",
+            "value": {
+              "current": "factorial(2.5)",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "factorial(2.5)",
+            "value": {
+              "current": "2",
+              "history": "factorial(2.5)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R7.2-factorial-negative-3",
+        "status": "passed",
+        "duration_ms": 606,
+        "error": null,
+        "notes": [
+          {
+            "name": "expression",
+            "value": {
+              "current": "factorial( - 3)",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "factorial(-3)",
+            "value": {
+              "current": "错误",
+              "history": "factorial( - 3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R7.3-factorial-overflow-171",
+        "status": "passed",
+        "duration_ms": 607,
+        "error": null,
+        "notes": [
+          {
+            "name": "expression",
+            "value": {
+              "current": "factorial(171)",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "factorial(171)",
+            "value": {
+              "current": "错误",
+              "history": "factorial(171)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R7.3-factorial-170-finite",
+        "status": "passed",
+        "duration_ms": 624,
+        "error": null,
+        "notes": [
+          {
+            "name": "factorial(170)",
+            "value": {
+              "current": "7.257416e+306",
+              "history": "factorial(170)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "total": 40,
+      "passed": 31,
+      "failed": 9,
+      "all_executed": true
+    },
+    "duration_ms": 28281
+  },
+  "final_test_code": "const assert = require('node:assert/strict');\n\nfunction parseNum(s) {\n  const v = parseFloat(s);\n  assert.ok(Number.isFinite(v), `显示值无法解析为有限数字: \"${s}\"`);\n  return v;\n}\n\nfunction assertApprox(actual, expected, eps = 1e-6) {\n  const v = parseNum(actual);\n  const tol = eps * Math.max(1, Math.abs(expected));\n  assert.ok(\n    Math.abs(v - expected) <= tol,\n    `期望约为 ${expected}，实际显示 \"${actual}\"`\n  );\n}\n\nfunction assertErrorState(s, label) {\n  const v = parseFloat(s.current);\n  assert.ok(\n    !Number.isFinite(v),\n    `${label}: 期望显示错误提示，实际显示 \"${s.current}\"`\n  );\n}\n\nmodule.exports = [\n  // ================= R3.2 函数按钮交互 =================\n  {\n    name: 'R3.2-sin-button-shows-name-and-paren',\n    run: async (h) => {\n      await h.click('sin');\n      const s1 = await h.state();\n      h.note('after sin click', s1);\n      assert.equal(s1.current.trim(), 'sin(');\n      await h.clickMany(['3', '0', ')']);\n      const s2 = await h.state();\n      h.note('after 30)', s2);\n      assert.equal(s2.current.trim(), 'sin(30)');\n      await h.click('=');\n      const s3 = await h.state();\n      h.note('after =', s3);\n      assertApprox(s3.current.trim(), 0.5);\n    },\n  },\n  {\n    name: 'R3.2-all-function-buttons-show-name-and-paren',\n    run: async (h) => {\n      const checks = [\n        ['sin', 'sin('],\n        ['cos', 'cos('],\n        ['tan', 'tan('],\n        ['log', 'log('],\n        ['ln', 'ln('],\n        ['√', null],\n        ['|x|', null],\n        ['n!', null],\n      ];\n      const seen = [];\n      for (const [label, expected] of checks) {\n        await h.click('AC');\n        await h.click(label);\n        const s = await h.state();\n        const cur = s.current.trim();\n        seen.push([label, cur]);\n        if (expected) {\n          assert.equal(cur, expected, `按钮 ${label} 后显示 \"${cur}\"`);\n        } else {\n          assert.ok(\n            cur.length > 1 && cur.endsWith('('),\n            `按钮 ${label} 后应出现函数名与左括号，实际 \"${cur}\"`\n          );\n        }\n      }\n      h.note('function button displays', seen);\n    },\n  },\n\n  // ================= R3.1 科学函数（角度模式） =================\n  {\n    name: 'R3.1-sin-deg-30',\n    run: async (h) => {\n      await h.clickMany(['sin', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('sin(30) deg', s);\n      assertApprox(s.current.trim(), 0.5);\n    },\n  },\n  {\n    name: 'R3.1-sin-deg-90',\n    run: async (h) => {\n      await h.clickMany(['sin', '9', '0', ')', '=']);\n      const s = await h.state();\n      h.note('sin(90) deg', s);\n      assertApprox(s.current.trim(), 1);\n    },\n  },\n  {\n    name: 'R3.1-cos-deg-60',\n    run: async (h) => {\n      await h.clickMany(['cos', '6', '0', ')', '=']);\n      const s = await h.state();\n      h.note('cos(60) deg', s);\n      assertApprox(s.current.trim(), 0.5);\n    },\n  },\n  {\n    name: 'R3.1-cos-deg-0',\n    run: async (h) => {\n      await h.clickMany(['cos', '0', ')', '=']);\n      const s = await h.state();\n      h.note('cos(0) deg', s);\n      assertApprox(s.current.trim(), 1);\n    },\n  },\n  {\n    name: 'R3.1-tan-deg-45',\n    run: async (h) => {\n      await h.clickMany(['tan', '4', '5', ')', '=']);\n      const s = await h.state();\n      h.note('tan(45) deg', s);\n      assertApprox(s.current.trim(), 1);\n    },\n  },\n  {\n    name: 'R3.1-tan-deg-0',\n    run: async (h) => {\n      await h.clickMany(['tan', '0', ')', '=']);\n      const s = await h.state();\n      h.note('tan(0) deg', s);\n      assertApprox(s.current.trim(), 0);\n    },\n  },\n  {\n    name: 'R3.1-log-100',\n    run: async (h) => {\n      await h.clickMany(['log', '1', '0', '0', ')', '=']);\n      const s = await h.state();\n      h.note('log(100)', s);\n      assertApprox(s.current.trim(), 2);\n    },\n  },\n  {\n    name: 'R3.1-log-1000',\n    run: async (h) => {\n      await h.clickMany(['log', '1', '0', '0', '0', ')', '=']);\n      const s = await h.state();\n      h.note('log(1000)', s);\n      assertApprox(s.current.trim(), 3);\n    },\n  },\n  {\n    name: 'R3.1-ln-e',\n    run: async (h) => {\n      await h.clickMany(['ln', 'e', ')', '=']);\n      const s = await h.state();\n      h.note('ln(e)', s);\n      assertApprox(s.current.trim(), 1, 1e-9);\n    },\n  },\n  {\n    name: 'R3.1-ln-1',\n    run: async (h) => {\n      await h.clickMany(['ln', '1', ')', '=']);\n      const s = await h.state();\n      h.note('ln(1)', s);\n      assertApprox(s.current.trim(), 0);\n    },\n  },\n  {\n    name: 'R3.1-sqrt-9',\n    run: async (h) => {\n      await h.clickMany(['√', '9', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(9)', s);\n      assertApprox(s.current.trim(), 3);\n    },\n  },\n  {\n    name: 'R3.1-sqrt-2',\n    run: async (h) => {\n      await h.clickMany(['√', '2', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(2)', s);\n      assertApprox(s.current.trim(), Math.SQRT2);\n    },\n  },\n  {\n    name: 'R3.1-abs-negative-5',\n    run: async (h) => {\n      await h.clickMany(['|x|', '-', '5', ')', '=']);\n      const s = await h.state();\n      h.note('abs(-5)', s);\n      assertApprox(s.current.trim(), 5);\n    },\n  },\n  {\n    name: 'R3.1-abs-expression-3-minus-7',\n    run: async (h) => {\n      await h.clickMany(['|x|', '3', '-', '7', ')', '=']);\n      const s = await h.state();\n      h.note('abs(3-7)', s);\n      assertApprox(s.current.trim(), 4);\n    },\n  },\n  {\n    name: 'R3.1-sqrt-compound-16-plus-9',\n    run: async (h) => {\n      await h.clickMany(['√', '1', '6', '+', '9', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(16+9)', s);\n      assertApprox(s.current.trim(), 5);\n    },\n  },\n  {\n    name: 'R3.1-factorial-prefix-5',\n    run: async (h) => {\n      // 当前实现的 n! 以前缀 factorial( 形式输入时可用\n      await h.clickMany(['n!', '5', ')', '=']);\n      const s = await h.state();\n      h.note('factorial(5)', s);\n      assertApprox(s.current.trim(), 120);\n    },\n  },\n\n  // ================= R3.3 角度/弧度切换 =================\n  {\n    name: 'R3.3-mode-toggle-indicator',\n    run: async (h) => {\n      const s0 = await h.state();\n      h.note('initial mode', s0);\n      assert.equal(s0.mode.trim(), '角度模式');\n      await h.click('切换到弧度模式');\n      const s1 = await h.state();\n      h.note('after toggle to rad', s1);\n      assert.equal(s1.mode.trim(), '弧度模式');\n      await h.click('切换到角度模式');\n      const s2 = await h.state();\n      h.note('after toggle back to deg', s2);\n      assert.equal(s2.mode.trim(), '角度模式');\n    },\n  },\n  {\n    name: 'R3.3-sin-rad-30',\n    run: async (h) => {\n      await h.clickMany(['sin', '3', '0', ')', '=']);\n      const sDeg = await h.state();\n      h.note('deg sin(30)', sDeg);\n      assertApprox(sDeg.current.trim(), 0.5);\n      await h.click('切换到弧度模式');\n      await h.clickMany(['sin', '3', '0', ')', '=']);\n      const sRad = await h.state();\n      h.note('rad sin(30)', sRad);\n      assertApprox(sRad.current.trim(), Math.sin(30));\n    },\n  },\n  {\n    name: 'R3.3-cos-rad-pi',\n    run: async (h) => {\n      await h.click('切换到弧度模式');\n      await h.clickMany(['cos', 'π', ')', '=']);\n      const s = await h.state();\n      h.note('rad cos(pi)', s);\n      assertApprox(s.current.trim(), -1);\n    },\n  },\n  {\n    name: 'R3.3-tan-rad-45',\n    run: async (h) => {\n      await h.click('切换到弧度模式');\n      await h.clickMany(['tan', '4', '5', ')', '=']);\n      const s = await h.state();\n      h.note('rad tan(45)', s);\n      assertApprox(s.current.trim(), Math.tan(45));\n    },\n  },\n\n  // ================= R5.1 负数与一元负号 =================\n  {\n    name: 'R5.1-leading-minus-5',\n    run: async (h) => {\n      await h.click('-');\n      const sMinus = await h.state();\n      h.note('after leading minus', sMinus);\n      await h.click('5');\n      const sFive = await h.state();\n      h.note('after digit 5', sFive);\n      await h.click('=');\n      const sRes = await h.state();\n      h.note('result of -5', sRes);\n      assertApprox(sRes.current.trim(), -5);\n    },\n  },\n  {\n    name: 'R5.1-ten-minus-negative-three',\n    run: async (h) => {\n      await h.clickMany(['1', '0', '-', '(', '-', '3', ')', '=']);\n      const s = await h.state();\n      h.note('10 - (-3)', s);\n      assertApprox(s.current.trim(), 13);\n    },\n  },\n  {\n    name: 'R5.1-eight-minus-minus-three',\n    run: async (h) => {\n      await h.clickMany(['8', '-', '-', '3', '=']);\n      const s = await h.state();\n      h.note('8 - -3', s);\n      assertApprox(s.current.trim(), 11);\n    },\n  },\n  {\n    name: 'R5.1-negative-in-parens',\n    run: async (h) => {\n      await h.clickMany(['(', '-', '5', ')', '=']);\n      const s = await h.state();\n      h.note('(-5)', s);\n      assertApprox(s.current.trim(), -5);\n    },\n  },\n\n  // ================= R5.2 负号与幂/函数组合 =================\n  {\n    name: 'R5.2-power-negative-exponent',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '-', '3', '=']);\n      const s = await h.state();\n      h.note('2^-3', s);\n      assertApprox(s.current.trim(), 0.125);\n    },\n  },\n  {\n    name: 'R5.2-negative-base-power',\n    run: async (h) => {\n      await h.clickMany(['(', '-', '2', ')', 'x^y', '3', '=']);\n      const s = await h.state();\n      h.note('(-2)^3', s);\n      assertApprox(s.current.trim(), -8);\n    },\n  },\n  {\n    name: 'R5.2-leading-minus-power-5-squared',\n    run: async (h) => {\n      await h.clickMany(['-', '5', 'x^y', '2', '=']);\n      const s = await h.state();\n      h.note('-5^2', s);\n      assertApprox(s.current.trim(), -25);\n    },\n  },\n  {\n    name: 'R5.2-sin-negative-30-deg',\n    run: async (h) => {\n      await h.clickMany(['sin', '-', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('sin(-30) deg', s);\n      assertApprox(s.current.trim(), -0.5);\n    },\n  },\n\n  // ================= R6.1 复合/嵌套参数 =================\n  {\n    name: 'R6.1-sqrt-of-sqrt-16',\n    run: async (h) => {\n      await h.clickMany(['√', '√', '1', '6', ')', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(sqrt(16))', s);\n      assertApprox(s.current.trim(), 2);\n    },\n  },\n  {\n    name: 'R6.1-sqrt-of-compound-paren',\n    run: async (h) => {\n      await h.clickMany(['√', '(', '2', '+', '2', ')', '×', '3', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt((2+2)*3)', s);\n      assertApprox(s.current.trim(), Math.sqrt(12));\n    },\n  },\n  {\n    name: 'R6.1-sin-30-plus-cos-60',\n    run: async (h) => {\n      await h.clickMany(['sin', '3', '0', '+', 'cos', '6', '0', ')', ')', '=']);\n      const s = await h.state();\n      h.note('sin(30+cos(60)) deg', s);\n      const expected = Math.sin((30 + Math.cos((60 * Math.PI) / 180)) * Math.PI / 180);\n      assertApprox(s.current.trim(), expected);\n    },\n  },\n  {\n    name: 'R6.1-sqrt-abs-negative-16',\n    run: async (h) => {\n      await h.clickMany(['√', '|x|', '-', '1', '6', ')', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(abs(-16))', s);\n      assertApprox(s.current.trim(), 4);\n    },\n  },\n\n  // ================= R7.1 阶乘为后缀一元运算 =================\n  {\n    name: 'R7.1-factorial-postfix-5',\n    run: async (h) => {\n      await h.click('5');\n      await h.click('n!');\n      const s1 = await h.state();\n      h.note('after 5 then n!', s1);\n      await h.click('=');\n      const s2 = await h.state();\n      h.note('result of 5!', s2);\n      assertApprox(s2.current.trim(), 120);\n    },\n  },\n  {\n    name: 'R7.1-factorial-postfix-0',\n    run: async (h) => {\n      await h.click('0');\n      await h.click('n!');\n      const s1 = await h.state();\n      h.note('after 0 then n!', s1);\n      await h.click('=');\n      const s2 = await h.state();\n      h.note('result of 0!', s2);\n      assertApprox(s2.current.trim(), 1);\n    },\n  },\n\n  // ================= R7.2 阶乘定义域 =================\n  {\n    name: 'R7.2-factorial-noninteger-2.5',\n    run: async (h) => {\n      await h.clickMany(['n!', '2', '.', '5', ')']);\n      const s0 = await h.state();\n      h.note('expression', s0);\n      await h.click('=');\n      const s = await h.state();\n      h.note('factorial(2.5)', s);\n      assertErrorState(s, 'factorial(2.5)');\n    },\n  },\n  {\n    name: 'R7.2-factorial-negative-3',\n    run: async (h) => {\n      await h.clickMany(['n!', '-', '3', ')']);\n      const s0 = await h.state();\n      h.note('expression', s0);\n      await h.click('=');\n      const s = await h.state();\n      h.note('factorial(-3)', s);\n      assertErrorState(s, 'factorial(-3)');\n    },\n  },\n\n  // ================= R7.3 阶乘溢出 =================\n  {\n    name: 'R7.3-factorial-overflow-171',\n    run: async (h) => {\n      await h.clickMany(['n!', '1', '7', '1', ')']);\n      const s0 = await h.state();\n      h.note('expression', s0);\n      await h.click('=');\n      const s = await h.state();\n      h.note('factorial(171)', s);\n      assertErrorState(s, 'factorial(171)');\n    },\n  },\n  {\n    name: 'R7.3-factorial-170-finite',\n    run: async (h) => {\n      await h.clickMany(['n!', '1', '7', '0', ')', '=']);\n      const s = await h.state();\n      h.note('factorial(170)', s);\n      assert.ok(\n        /e\\+?306$/.test(s.current.trim()),\n        `170! 应以科学计数法显示为有限值，实际 \"${s.current}\"`\n      );\n      assertApprox(s.current.trim(), 7.257415615307994e306, 1e-4);\n    },\n  },\n];\n",
+  "submission": {
+    "tests_code": "const assert = require('node:assert/strict');\n\nfunction parseNum(s) {\n  const v = parseFloat(s);\n  assert.ok(Number.isFinite(v), `显示值无法解析为有限数字: \"${s}\"`);\n  return v;\n}\n\nfunction assertApprox(actual, expected, eps = 1e-6) {\n  const v = parseNum(actual);\n  const tol = eps * Math.max(1, Math.abs(expected));\n  assert.ok(\n    Math.abs(v - expected) <= tol,\n    `期望约为 ${expected}，实际显示 \"${actual}\"`\n  );\n}\n\nfunction assertErrorState(s, label) {\n  const v = parseFloat(s.current);\n  assert.ok(\n    !Number.isFinite(v),\n    `${label}: 期望显示错误提示，实际显示 \"${s.current}\"`\n  );\n}\n\nmodule.exports = [\n  // ================= R3.2 函数按钮交互 =================\n  {\n    name: 'R3.2-sin-button-shows-name-and-paren',\n    run: async (h) => {\n      await h.click('sin');\n      const s1 = await h.state();\n      h.note('after sin click', s1);\n      assert.equal(s1.current.trim(), 'sin(');\n      await h.clickMany(['3', '0', ')']);\n      const s2 = await h.state();\n      h.note('after 30)', s2);\n      assert.equal(s2.current.trim(), 'sin(30)');\n      await h.click('=');\n      const s3 = await h.state();\n      h.note('after =', s3);\n      assertApprox(s3.current.trim(), 0.5);\n    },\n  },\n  {\n    name: 'R3.2-all-function-buttons-show-name-and-paren',\n    run: async (h) => {\n      const checks = [\n        ['sin', 'sin('],\n        ['cos', 'cos('],\n        ['tan', 'tan('],\n        ['log', 'log('],\n        ['ln', 'ln('],\n        ['√', null],\n        ['|x|', null],\n        ['n!', null],\n      ];\n      const seen = [];\n      for (const [label, expected] of checks) {\n        await h.click('AC');\n        await h.click(label);\n        const s = await h.state();\n        const cur = s.current.trim();\n        seen.push([label, cur]);\n        if (expected) {\n          assert.equal(cur, expected, `按钮 ${label} 后显示 \"${cur}\"`);\n        } else {\n          assert.ok(\n            cur.length > 1 && cur.endsWith('('),\n            `按钮 ${label} 后应出现函数名与左括号，实际 \"${cur}\"`\n          );\n        }\n      }\n      h.note('function button displays', seen);\n    },\n  },\n\n  // ================= R3.1 科学函数（角度模式） =================\n  {\n    name: 'R3.1-sin-deg-30',\n    run: async (h) => {\n      await h.clickMany(['sin', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('sin(30) deg', s);\n      assertApprox(s.current.trim(), 0.5);\n    },\n  },\n  {\n    name: 'R3.1-sin-deg-90',\n    run: async (h) => {\n      await h.clickMany(['sin', '9', '0', ')', '=']);\n      const s = await h.state();\n      h.note('sin(90) deg', s);\n      assertApprox(s.current.trim(), 1);\n    },\n  },\n  {\n    name: 'R3.1-cos-deg-60',\n    run: async (h) => {\n      await h.clickMany(['cos', '6', '0', ')', '=']);\n      const s = await h.state();\n      h.note('cos(60) deg', s);\n      assertApprox(s.current.trim(), 0.5);\n    },\n  },\n  {\n    name: 'R3.1-cos-deg-0',\n    run: async (h) => {\n      await h.clickMany(['cos', '0', ')', '=']);\n      const s = await h.state();\n      h.note('cos(0) deg', s);\n      assertApprox(s.current.trim(), 1);\n    },\n  },\n  {\n    name: 'R3.1-tan-deg-45',\n    run: async (h) => {\n      await h.clickMany(['tan', '4', '5', ')', '=']);\n      const s = await h.state();\n      h.note('tan(45) deg', s);\n      assertApprox(s.current.trim(), 1);\n    },\n  },\n  {\n    name: 'R3.1-tan-deg-0',\n    run: async (h) => {\n      await h.clickMany(['tan', '0', ')', '=']);\n      const s = await h.state();\n      h.note('tan(0) deg', s);\n      assertApprox(s.current.trim(), 0);\n    },\n  },\n  {\n    name: 'R3.1-log-100',\n    run: async (h) => {\n      await h.clickMany(['log', '1', '0', '0', ')', '=']);\n      const s = await h.state();\n      h.note('log(100)', s);\n      assertApprox(s.current.trim(), 2);\n    },\n  },\n  {\n    name: 'R3.1-log-1000',\n    run: async (h) => {\n      await h.clickMany(['log', '1', '0', '0', '0', ')', '=']);\n      const s = await h.state();\n      h.note('log(1000)', s);\n      assertApprox(s.current.trim(), 3);\n    },\n  },\n  {\n    name: 'R3.1-ln-e',\n    run: async (h) => {\n      await h.clickMany(['ln', 'e', ')', '=']);\n      const s = await h.state();\n      h.note('ln(e)', s);\n      assertApprox(s.current.trim(), 1, 1e-9);\n    },\n  },\n  {\n    name: 'R3.1-ln-1',\n    run: async (h) => {\n      await h.clickMany(['ln', '1', ')', '=']);\n      const s = await h.state();\n      h.note('ln(1)', s);\n      assertApprox(s.current.trim(), 0);\n    },\n  },\n  {\n    name: 'R3.1-sqrt-9',\n    run: async (h) => {\n      await h.clickMany(['√', '9', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(9)', s);\n      assertApprox(s.current.trim(), 3);\n    },\n  },\n  {\n    name: 'R3.1-sqrt-2',\n    run: async (h) => {\n      await h.clickMany(['√', '2', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(2)', s);\n      assertApprox(s.current.trim(), Math.SQRT2);\n    },\n  },\n  {\n    name: 'R3.1-abs-negative-5',\n    run: async (h) => {\n      await h.clickMany(['|x|', '-', '5', ')', '=']);\n      const s = await h.state();\n      h.note('abs(-5)', s);\n      assertApprox(s.current.trim(), 5);\n    },\n  },\n  {\n    name: 'R3.1-abs-expression-3-minus-7',\n    run: async (h) => {\n      await h.clickMany(['|x|', '3', '-', '7', ')', '=']);\n      const s = await h.state();\n      h.note('abs(3-7)', s);\n      assertApprox(s.current.trim(), 4);\n    },\n  },\n  {\n    name: 'R3.1-sqrt-compound-16-plus-9',\n    run: async (h) => {\n      await h.clickMany(['√', '1', '6', '+', '9', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(16+9)', s);\n      assertApprox(s.current.trim(), 5);\n    },\n  },\n  {\n    name: 'R3.1-factorial-prefix-5',\n    run: async (h) => {\n      // 当前实现的 n! 以前缀 factorial( 形式输入时可用\n      await h.clickMany(['n!', '5', ')', '=']);\n      const s = await h.state();\n      h.note('factorial(5)', s);\n      assertApprox(s.current.trim(), 120);\n    },\n  },\n\n  // ================= R3.3 角度/弧度切换 =================\n  {\n    name: 'R3.3-mode-toggle-indicator',\n    run: async (h) => {\n      const s0 = await h.state();\n      h.note('initial mode', s0);\n      assert.equal(s0.mode.trim(), '角度模式');\n      await h.click('切换到弧度模式');\n      const s1 = await h.state();\n      h.note('after toggle to rad', s1);\n      assert.equal(s1.mode.trim(), '弧度模式');\n      await h.click('切换到角度模式');\n      const s2 = await h.state();\n      h.note('after toggle back to deg', s2);\n      assert.equal(s2.mode.trim(), '角度模式');\n    },\n  },\n  {\n    name: 'R3.3-sin-rad-30',\n    run: async (h) => {\n      await h.clickMany(['sin', '3', '0', ')', '=']);\n      const sDeg = await h.state();\n      h.note('deg sin(30)', sDeg);\n      assertApprox(sDeg.current.trim(), 0.5);\n      await h.click('切换到弧度模式');\n      await h.clickMany(['sin', '3', '0', ')', '=']);\n      const sRad = await h.state();\n      h.note('rad sin(30)', sRad);\n      assertApprox(sRad.current.trim(), Math.sin(30));\n    },\n  },\n  {\n    name: 'R3.3-cos-rad-pi',\n    run: async (h) => {\n      await h.click('切换到弧度模式');\n      await h.clickMany(['cos', 'π', ')', '=']);\n      const s = await h.state();\n      h.note('rad cos(pi)', s);\n      assertApprox(s.current.trim(), -1);\n    },\n  },\n  {\n    name: 'R3.3-tan-rad-45',\n    run: async (h) => {\n      await h.click('切换到弧度模式');\n      await h.clickMany(['tan', '4', '5', ')', '=']);\n      const s = await h.state();\n      h.note('rad tan(45)', s);\n      assertApprox(s.current.trim(), Math.tan(45));\n    },\n  },\n\n  // ================= R5.1 负数与一元负号 =================\n  {\n    name: 'R5.1-leading-minus-5',\n    run: async (h) => {\n      await h.click('-');\n      const sMinus = await h.state();\n      h.note('after leading minus', sMinus);\n      await h.click('5');\n      const sFive = await h.state();\n      h.note('after digit 5', sFive);\n      await h.click('=');\n      const sRes = await h.state();\n      h.note('result of -5', sRes);\n      assertApprox(sRes.current.trim(), -5);\n    },\n  },\n  {\n    name: 'R5.1-ten-minus-negative-three',\n    run: async (h) => {\n      await h.clickMany(['1', '0', '-', '(', '-', '3', ')', '=']);\n      const s = await h.state();\n      h.note('10 - (-3)', s);\n      assertApprox(s.current.trim(), 13);\n    },\n  },\n  {\n    name: 'R5.1-eight-minus-minus-three',\n    run: async (h) => {\n      await h.clickMany(['8', '-', '-', '3', '=']);\n      const s = await h.state();\n      h.note('8 - -3', s);\n      assertApprox(s.current.trim(), 11);\n    },\n  },\n  {\n    name: 'R5.1-negative-in-parens',\n    run: async (h) => {\n      await h.clickMany(['(', '-', '5', ')', '=']);\n      const s = await h.state();\n      h.note('(-5)', s);\n      assertApprox(s.current.trim(), -5);\n    },\n  },\n\n  // ================= R5.2 负号与幂/函数组合 =================\n  {\n    name: 'R5.2-power-negative-exponent',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '-', '3', '=']);\n      const s = await h.state();\n      h.note('2^-3', s);\n      assertApprox(s.current.trim(), 0.125);\n    },\n  },\n  {\n    name: 'R5.2-negative-base-power',\n    run: async (h) => {\n      await h.clickMany(['(', '-', '2', ')', 'x^y', '3', '=']);\n      const s = await h.state();\n      h.note('(-2)^3', s);\n      assertApprox(s.current.trim(), -8);\n    },\n  },\n  {\n    name: 'R5.2-leading-minus-power-5-squared',\n    run: async (h) => {\n      await h.clickMany(['-', '5', 'x^y', '2', '=']);\n      const s = await h.state();\n      h.note('-5^2', s);\n      assertApprox(s.current.trim(), -25);\n    },\n  },\n  {\n    name: 'R5.2-sin-negative-30-deg',\n    run: async (h) => {\n      await h.clickMany(['sin', '-', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('sin(-30) deg', s);\n      assertApprox(s.current.trim(), -0.5);\n    },\n  },\n\n  // ================= R6.1 复合/嵌套参数 =================\n  {\n    name: 'R6.1-sqrt-of-sqrt-16',\n    run: async (h) => {\n      await h.clickMany(['√', '√', '1', '6', ')', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(sqrt(16))', s);\n      assertApprox(s.current.trim(), 2);\n    },\n  },\n  {\n    name: 'R6.1-sqrt-of-compound-paren',\n    run: async (h) => {\n      await h.clickMany(['√', '(', '2', '+', '2', ')', '×', '3', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt((2+2)*3)', s);\n      assertApprox(s.current.trim(), Math.sqrt(12));\n    },\n  },\n  {\n    name: 'R6.1-sin-30-plus-cos-60',\n    run: async (h) => {\n      await h.clickMany(['sin', '3', '0', '+', 'cos', '6', '0', ')', ')', '=']);\n      const s = await h.state();\n      h.note('sin(30+cos(60)) deg', s);\n      const expected = Math.sin((30 + Math.cos((60 * Math.PI) / 180)) * Math.PI / 180);\n      assertApprox(s.current.trim(), expected);\n    },\n  },\n  {\n    name: 'R6.1-sqrt-abs-negative-16',\n    run: async (h) => {\n      await h.clickMany(['√', '|x|', '-', '1', '6', ')', ')', '=']);\n      const s = await h.state();\n      h.note('sqrt(abs(-16))', s);\n      assertApprox(s.current.trim(), 4);\n    },\n  },\n\n  // ================= R7.1 阶乘为后缀一元运算 =================\n  {\n    name: 'R7.1-factorial-postfix-5',\n    run: async (h) => {\n      await h.click('5');\n      await h.click('n!');\n      const s1 = await h.state();\n      h.note('after 5 then n!', s1);\n      await h.click('=');\n      const s2 = await h.state();\n      h.note('result of 5!', s2);\n      assertApprox(s2.current.trim(), 120);\n    },\n  },\n  {\n    name: 'R7.1-factorial-postfix-0',\n    run: async (h) => {\n      await h.click('0');\n      await h.click('n!');\n      const s1 = await h.state();\n      h.note('after 0 then n!', s1);\n      await h.click('=');\n      const s2 = await h.state();\n      h.note('result of 0!', s2);\n      assertApprox(s2.current.trim(), 1);\n    },\n  },\n\n  // ================= R7.2 阶乘定义域 =================\n  {\n    name: 'R7.2-factorial-noninteger-2.5',\n    run: async (h) => {\n      await h.clickMany(['n!', '2', '.', '5', ')']);\n      const s0 = await h.state();\n      h.note('expression', s0);\n      await h.click('=');\n      const s = await h.state();\n      h.note('factorial(2.5)', s);\n      assertErrorState(s, 'factorial(2.5)');\n    },\n  },\n  {\n    name: 'R7.2-factorial-negative-3',\n    run: async (h) => {\n      await h.clickMany(['n!', '-', '3', ')']);\n      const s0 = await h.state();\n      h.note('expression', s0);\n      await h.click('=');\n      const s = await h.state();\n      h.note('factorial(-3)', s);\n      assertErrorState(s, 'factorial(-3)');\n    },\n  },\n\n  // ================= R7.3 阶乘溢出 =================\n  {\n    name: 'R7.3-factorial-overflow-171',\n    run: async (h) => {\n      await h.clickMany(['n!', '1', '7', '1', ')']);\n      const s0 = await h.state();\n      h.note('expression', s0);\n      await h.click('=');\n      const s = await h.state();\n      h.note('factorial(171)', s);\n      assertErrorState(s, 'factorial(171)');\n    },\n  },\n  {\n    name: 'R7.3-factorial-170-finite',\n    run: async (h) => {\n      await h.clickMany(['n!', '1', '7', '0', ')', '=']);\n      const s = await h.state();\n      h.note('factorial(170)', s);\n      assert.ok(\n        /e\\+?306$/.test(s.current.trim()),\n        `170! 应以科学计数法显示为有限值，实际 \"${s.current}\"`\n      );\n      assertApprox(s.current.trim(), 7.257415615307994e306, 1e-4);\n    },\n  },\n];\n",
+    "summary": "围绕 R3.1/R3.2/R3.3、R5.1/R5.2、R6.1、R7.1/R7.2/R7.3 生成 40 个界面级用例：覆盖 sin/cos/tan/log/ln/√/|x|/n! 的角度与弧度求值、函数按钮交互与模式指示切换、负数与一元负号（开头/运算符后/左括号后）、负号与幂和函数的组合、嵌套函数与复合括号参数、阶乘的输入方式/定义域/溢出。共发现 4 类缺陷：表达式开头的一元负号被静默丢弃（-5 得 5、-5^2 得 25）；函数参数被正则截断导致所有嵌套函数/嵌套括号参数报“错误”；n! 实现为前缀 factorial( 而非后缀一元运算（5 n! = 报错）；阶乘对非整数输入返回数值（2.5! 得 2）而非错误提示。负数阶乘与 171! 溢出处理符合要求。",
+    "defects": [
+      {
+        "title": "表达式开头按 - 时一元负号被静默丢弃（-5 得到 5，-5^2 得到 25）",
+        "requirement": "R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 - 应得到负号，例如 -5、10 - (-3)；负号不得被静默丢弃。（同源行为亦影响 R5.2 负号与幂运算的组合）",
+        "steps": "用例 R5.1-leading-minus-5：初始状态点击 '-'，读取状态；再点击 '5'，读取状态；点击 '='。用例 R5.2-leading-minus-power-5-squared：初始状态点击 '-'、'5'、'x^y'、'2'、'='。",
+        "expected": "-5 应作为负号参与表达式（current 显示负号，按 = 结果为 -5）；-5^2 按常规约定为 -(5^2) = -25。",
+        "actual": "点击 '-' 后 current 仍为 '0'（仅 history 临时出现 '0 - '），随后按 '5' 时把 '0' 直接替换为 '5'，按 '=' 显示 5；第二例按 '=' 显示 25。负号完全丢失。",
+        "evidence": [
+          "R5.1-leading-minus-5",
+          "R5.2-leading-minus-power-5-squared"
+        ]
+      },
+      {
+        "title": "函数参数中的嵌套函数/嵌套括号被截断，复合参数一律显示“错误”",
+        "requirement": "R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 √(√16)、√((2+2)×3)、sin(30+cos(60))",
+        "steps": "分别通过按钮输入：'√' '√' '1' '6' ')' ')' '='；'√' '(' '2' '+' '2' ')' '×' '3' ')' '='；'sin' '3' '0' '+' 'cos' '6' '0' ')' ')' '='；'√' '|x|' '-' '1' '6' ')' ')' '='。",
+        "expected": "√(√16) = 2；√((2+2)×3) ≈ 3.4641016151；sin(30+cos(60))（角度模式）≈ 0.5075383629；√(|-16|) = 4。",
+        "actual": "四个用例按 = 后 current 均为“错误”。原因可由界面行为观察：函数的参数正则 /func\\(([^)]+)\\)/ 在参数内部的第一个右括号处截断（如 'sqrt(sqrt(16)'、'sin(30 + cos(60)'），剩余右括号导致表达式语法不合法而报错。",
+        "evidence": [
+          "R6.1-sqrt-of-sqrt-16",
+          "R6.1-sqrt-of-compound-paren",
+          "R6.1-sin-30-plus-cos-60",
+          "R6.1-sqrt-abs-negative-16"
+        ]
+      },
+      {
+        "title": "n! 按钮实现为前缀 factorial( 而非后缀一元运算，5 后按 n! 无法得到 120",
+        "requirement": "R7.1 n! 是后缀一元运算：先输入一个操作数，再按 n!，应得到该操作数的阶乘；0! = 1。（R3.2 指明阶乘按钮交互见 R7）",
+        "steps": "用例 R7.1-factorial-postfix-5：点击 '5' → 点击 'n!' → 读取状态 → 点击 '='。用例 R7.1-factorial-postfix-0：点击 '0' → 点击 'n!' → 点击 '='。",
+        "expected": "按 n! 后即对 5 求阶乘并（按 = 后）显示 120；0 后按 n! 显示 1。",
+        "actual": "点击 n! 后 current 变为 '5factorial('（0 时为 '0factorial('），即把阶乘当作前缀函数插入；按 = 显示“错误”。只有当用户改用“先按 n! 再输入操作数并补右括号”的前缀顺序（如 factorial(5)）才能得到 120（用例 R3.1-factorial-prefix-5 通过），与 R7.1 规定的后缀交互不符。",
+        "evidence": [
+          "R7.1-factorial-postfix-5",
+          "R7.1-factorial-postfix-0"
+        ]
+      },
+      {
+        "title": "阶乘对非整数输入返回任意数值而非错误提示（2.5! 显示 2）",
+        "requirement": "R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值",
+        "steps": "用例 R7.2-factorial-noninteger-2.5：点击 'n!'、'2'、'.'、'5'、')'（current 为 'factorial(2.5)'），点击 '='，读取状态。",
+        "expected": "对非整数 2.5 求阶乘应显示错误提示，不返回数值。",
+        "actual": "按 = 后 current 显示 '2'（实现用 for (i = 2; i <= n; i++) 循环，n=2.5 时乘到 2 即停止，等价于 floor(2.5)!），未给出任何错误提示。负数阶乘（factorial(-3)，用例 R7.2-factorial-negative-3）则正确报“错误”。",
+        "evidence": [
+          "R7.2-factorial-noninteger-2.5"
+        ]
+      }
+    ]
+  },
+  "llm_calls": [
+    {
+      "call_index": 1,
+      "message": {
+        "role": "assistant",
+        "content": "我已经分析完需求和源码，下面提交测试脚本与缺陷报告。",
+        "reasoning_content": "Let me analyze the source code for defects within scope R3.1, R3.2, R3.3, R5.1, R5.2, R6.1, R7.1, R7.2, R7.3.\n\nKey implementation observations:\n\n1. `inputFunction('factorial')` → `current = 'factorial('` when isNewCalculation, else appends `factorial(`. So factorial is prefix, not postfix. But R7.1 says n! is postfix. However R3.2 says \"阶乘按钮的交互见 R7\". So clicking `n!` after entering 5 gives `5factorial(` — then user needs `)` and `=`. Let's see: `5factorial(5)`? Actually `5factorial()` — with no args. Hmm.\n\nLet me think about actual behavior: click 5, then n!, → current = \"5factorial(\". Press ) → \"5factorial()\" → evaluate: regex `/factorial\\(([^)]+)\\)/` requires at least one char inside parens. `factorial()` won't match, leaves \"5factorial()\" → Function eval → SyntaxError → 错误. So clicking 5 n! ) = gives error. That's a defect for R7.1 (postfix factorial).\n\nBut if user does n! then 5 then ) → \"factorial(5)\" → 120. So factorial works as prefix function, not postfix. R7.1 requires postfix. So report defect: n! 按钮不是后缀一元运算。\n\n2. Factorial domain: factorial(n): if n<0 return NaN. Non-integer: loop `for i=2; i<=n; i++` — e.g. n=2.5: i=2 <=2.5 → result=2; i=3 stops. So factorial(2.5) returns 2. That's wrong — should error. R7.2 requires error for non-integer. Actually `factorial(2.5)` returns 2 → displayed as \"2\". Defect R7.2. Also negative: `factorial(-3)` returns NaN → calculate checks isNaN → throws → '错误'. Good. But wait: expression `factorial(-3)`: regex `/factorial\\(([^)]+)\\)/` matches \"-3\", evaluateExpression(\"-3\") = -3, factorial(-3) = NaN → NaN inserted into expression string → \"NaN\" → eval → NaN → isNaN → error. OK.\n\nBut non-integer returns a number → no error. Defect R7.2. Evidence: how do we input factorial(2.5)? Click n!, 2, ., 5, ), = → current becomes \"factorial(2.5)\" → result 2. Let's verify: factorial(2.5): n=2.5, loop i=2: 2<=2.5 → result=2, i=3 → stop → 2. Yes returns 2.\n\n3. Overflow R7.3: factorial(200) → Infinity → calculate checks !isFinite → error '错误'. Hmm, but loop is very slow? no, only 200 iterations. factorial(200) = Infinity. So error. factorial(171) = Infinity → error. What about factorial(170) → ~7.257e306, finite, formatResult → abs > 1e15 → toExponential(6) → \"7.257415e+306\". Fine.\n\nWait but there is an issue: inputFunction appends \"factorial(\" so typing 200 then n!: current = \"200factorial(\" — that's implicit multiplication? \"200factorial(\" → after replacement \"200factorial()\" ... needs argument. To get factorial(200) you click n! first then 200 then ). Let's test with `n!`, 200, `)`, `=` → result Infinity → error. OK.\n\nActually hmm, wait: factorial(171): Infinity → error. Good.\n\n4. R3.2: function button press: `inputFunction('sin')` when isNewCalculation → current = \"sin(\" ; the display shows function name and left paren. Good. But note: after a result (isNewCalculation=true), pressing sin sets current = \"sin(\" — that discards previous result; fine-ish.\n\nImportant: `inputFunction` when current is '0' and not new: appends → \"0sin(\". Fine-ish.\n\n5. Critical defect: the regex `/([^)]+)/` — nested functions. `sin(cos(0))`: regex `sin\\(([^)]+)\\)` matches \"sin(cos(0)\" with group \"cos(0\"? Let's check: regex engine: `sin\\(` matches \"sin(\", then `[^)]+` matches \"cos(0\" (no ')' allowed), then needs `\\)` → next char is ')' → matches! So group = \"cos(0\", then evaluateExpression(\"cos(0\") → error. Actually order of replacements: sin replaced first. So `sin(cos(0))` → evaluateExpression(\"cos(0\") → inside evaluateFunction, `cos\\(([^)]+)\\)` requires closing paren — \"cos(0\" has no closing → no match. Then eval(\"cos(0\") → SyntaxError → throw → error caught at outer? Actually evaluateFunction is called recursively; the inner evaluateExpression throws '计算错误' which propagates up through the replace callback... inside the callback, throwing propagates out of `expression.replace` → propagates out of evaluateExpression of outer → caught in calculate → 错误.\n\nSo nested functions fail. R6.1 requires nested functions: `√(√16)` works? `sqrt(sqrt(16))` — regex `sqrt\\(([^)]+)\\)` matches \"sqrt(sqrt(16)\" group \"sqrt(16\" → error. So `√(√16)` fails.\n\nAlso R6.1: `sin(30+cos(60))` → `sin\\(([^)]+)\\)` group = \"30+cos(60\" → error.\n\nAlso parenthesized args: `√((2+2)×3)`: expression \"sqrt((2+2)*3)\": regex `[^)]+` matches \"(2+2\" then needs ')' → yes matches with group \"(2+2\" → evaluateExpression(\"(2+2\") → SyntaxError → error. So fails. Defect R6.1.\n\nAlso `sin(30+cos(60))` fails: defect.\n\nWait, `√((2+2)×3)` — but also note inputOperator('*') adds ' * ' with spaces, which is fine.\n\n6. R3.3 angle mode toggle: works, updates indicator and angleMode. Test sin(30) in deg = 0.5; toggle to rad; sin(30) in rad → -0.9880316241. Check formatResult: -0.988031624092862 → decimal places > 10 → parseFloat(toFixed(10)) = -0.9880316241. OK.\n\n7. R3.1: log, ln, sqrt, abs, factorial, sin/cos/tan.\n\nCheck log(100) = 2. ln(e)? expression: replace /e/g with Math.E — \"ln(e)\" → \"ln(2.718281828459045)\" — careful, the replacement `expression.replace(/e/g, Math.E.toString())` happens before function processing. \"ln(e)\" → \"ln(2.718281828459045)\" → then ln regex → Math.log(...) ≈ 1. Fine. But note \"e\" appears in... hmm, no other strings contain 'e' except? \"sqrt\"? no e. \"factorial\"? no. \"abs\"? no. \"cos\" no. \"sin\" no. \"tan\" no. \"log\" no. \"ln\" no. Actually wait, does any function name contain 'e'? No. OK.\n\n8. Now the big one: `evaluateFunction` replaces 'e' with Math.E before... wait, but what about numbers in exponential notation? not relevant.\n\n9. Another issue: functions processed with regex, but the order: sin, cos, tan, log, ln, sqrt, factorial, abs. And then `^` replaced with `**`. Note `**` and unary minus: `-5^2`? R5.2: negative with power. Let's think: `2^-3`? Not supported by input? Press 2, x^y, -, 3 → current \"2 ^ - 3\" → replaced: \"2 ** - 3\" → eval → 2 ** -3 = 0.125. In JS, `2 ** -3` is valid? Yes, `2 ** -3` = 0.125 (unary minus in exponent allowed? Actually `2 ** -3` is valid JS). Yes, SyntaxError only for `-2 ** 3` (unary left operand).\n\nSo `-5 x^y 2` → \"-5 ** 2\" → SyntaxError in JS → error. R5.2 conventional math: -5^2 = -25. Calculator gives error. Hmm, is that a requirement violation? R5.2: \"负号与幂运算、函数的组合遵循常规数学约定\". Conventional: -5^2 = -(5^2) = -25. The calculator errors. That could be a defect under R5.2. But wait, how is current built? Start fresh: click '-' → inputOperator('-') with isNewCalculation=true and operator !== '(' → history = \"0 - \" and current stays '0'. Hmm! Interesting: R5.1 says at expression start pressing '-' should give negative sign. With isNewCalculation true, pressing '-' sets history to \"0 - \" and current stays \"0\". So `-5` at start: click '-' then 5 → current = \"0 - 5\"?? Wait: inputOperator('-') when isNewCalculation: this.history = this.current + ' - ' = \"0 - \"; current remains \"0\". isNewCalculation=false. Then inputNumber('5'): current is not '0'? current === '0' and num !== '.' → current = '5'. So current becomes \"5\" — the minus is lost! The history shows \"0 - \" temporarily. So `-5` at start gives 5 — R5.1 violation: negative sign silently dropped.\n\nActually let's verify: after clicking '-', current='0', history='0 - '. Then clicking '5': inside inputNumber, isNewCalculation false, current==='0' && num!=='.' → current = '5'. So current='5', history still '0 - '. Then '=' → history = current = '5', result 5. So -5 → 5. Defect R5.1.\n\nHmm, but does history clear? After '=' , history = this.current = \"5\". So history shows \"5\".\n\nAnother scenario: `10 - (-3)`: An operator after? Let's simulate: click 1,0 → current \"10\"; click '-' → current \"10 - \" (isNewCalculation false → appends ' - '); click '(' → inputOperator('('): not isNewCalculation, current !== '0' → current += '(' → \"10 - (\"; then click '-' → appends ' - ' → \"10 - ( - \"; then 3 → current \"10 - ( - 3\"; then ')' → \"10 - ( - 3)\"; '=' → \"10 - ( - 3)\" → 13. Works. Hmm so minus after '(' works. But wait, isNewCalculation? no.\n\nTest: `(-3)` from fresh: click '(' → isNewCalculation true and operator === '(' → falls to the else branch... let's check code:\n\n```\ninputOperator(operator) {\n    if (this.isNewCalculation && operator !== '(' && operator !== ')') {\n        this.history = this.current + ' ' + operator + ' ';\n    } else {\n        if (operator === '(') {\n            if (this.current === '0' || this.isNewCalculation) {\n                this.current = '(';\n            } else {\n                this.current += '(';\n            }\n        } ...\n```\nSo '(' at fresh start → current = '('. Then '-' → isNewCalculation false → current += ' - ' → \"( - \" → then 3 → \"( - 3\" → ')' → \"( - 3)\" → '=' → -3. Works.\n\nSo the key R5.1 defect: leading '-' at the very start is dropped (current remains 0 and then next digit replaces it). Also pressing '-' right after '=' (isNewCalculation true) → history = \"result - \" and current stays result... then typing a number replaces? Let's see: after '=', current = '5', isNewCalculation = true. Press '-' → history = \"5 - \", current stays \"5\", isNewCalculation=false. Press 3 → current === '0'? No, current is '5' → current += '3' → \"53\". Hmm, that's R2.2-ish (concatenation). Hmm. That's a different clause (R2.2 continuous operations). Let's test what happens with 5 = then + ... Actually after '=' current='5', press '+': isNewCalculation true → history = \"5 + \", current stays \"5\". Press 3 → current = \"53\"!! Then '=' → 53. So continuous operation is broken too. That's R2.2, out of scope (this task scope is R3.1, R3.2, R3.3, R5.1, R5.2, R6.1, R7.1-7.3). So don't report R2.2.\n\nHmm but R5.1 scope: \"在表达式开头、运算符后或左括号后按 - 应得到负号，例如 -5、10 - (-3)；负号不得被静默丢弃\". At start of expression, '-' is dropped. That's a clear R5.1 defect.\n\nWhat about after a binary operator mid-expression: \"10 - \" then press '-' again → \"10 -  - \" → eval: \"10 - - 3\" → hmm: 10, '-', '-', 3 → current = \"10 - \" then '-' → \"10 -  - \" then 3 → \"10 -  - 3\" → JS eval \"10 - - 3\" = 13. Works fine (double minus = unary). OK.\n\nWhat about after '=' pressing '-'? isNewCalculation=true → the '-' goes to history as \"5 - \" and current stays 5 → then digit concatenates. That's both R2.2 and arguably R5.1? The negative-number-after-result case. Hmm, ambiguous. I'd focus on the clear one: fresh start '-' dropped.\n\nLet me double check '-' at fresh start more carefully. Initial state: current='0', isNewCalculation=true. click('-'): isNewCalculation true and operator '-' !== '(' && !== ')' → history = '0 - '. current unchanged '0'. Then click 5: current='5'. So displayed current is '5' — the minus dropped. Yes.\n\nWhat about '-' then '-'? Not important.\n\n10. R5.2: negative with power: `-5^2` can't even be entered due to R5.1. But `(-5)^2`: click '(', '-', 5, ')', x^y, 2 → \"( - 5) ^ 2\" → hmm careful: inputOperator('-') at start of the paren: isNewCalculation false after '(' → current += ' - ' → \"( - \". Then 5 → \"( - 5\". Then ')' → \"( - 5)\". Then x^y → current += \" ^ \" → \"( - 5) ^ 2\" → replaced: \"( - 5) ** 2\" = 25. Good.\n\nWhat about `2^-3`? click 2, x^y, '-', 3 → \"2 ^ - 3\" → \"2 ** - 3\" = 0.125. Works.\n\nWhat about negative function arg: sin(-30) deg = -0.5: click sin, '-', 3, 0, ')' → \"sin( - 30)\"? Wait: after inputFunction('sin') fresh → current = \"sin(\" ; isNewCalculation false. Then '-' → current += ' - ' → \"sin( - \"; then 3,0 → \"sin( - 30\"; ')' → \"sin( - 30)\"; '=' → regex sin\\(([^)]+)\\) group = \" - 30\" → evaluateExpression(\" - 30\") → -30 → sin(-30°)=-0.5. Good.\n\nHmm wait — a subtlety: evaluateExpression(\" - 30\") → Function('\"use strict\"; return ( - 30)') → -30 fine.\n\n11. Now sin(30) in deg: 0.5. Test sin(30) → 0.5. sin(90) → 1. cos(60) → 0.5. tan(45) → 0.9999999999999999 → formatResult: decimal places 16 > 10 → parseFloat(toFixed(10)) = 1 → \"1\". Good.\n\ntan(90) in deg → Math.tan(π/2) = 1.633e16 → finite → not error. Hmm, R3.1 doesn't specify. Skip.\n\n12. Now, functions: abs. `|x|` → inputFunction('abs') → \"abs(\" → abs(-5)? Let's test abs(-5): click |x|, '-', 5, ')' → \"abs( - 5)\" → regex abs\\(([^)]+)\\) group \" - 5\" → Math.abs(-5) = 5. Good.\n\n13. sqrt: √9 → \"sqrt(9)\" → 3. Good. √(√16) fails as noted (R6.1).\n\n14. log(100) → 2. log(0) → Math.log10(0) = -Infinity → in expression → \"-Infinity\"? Wait: replace returns Math.log10(0).toString() → \"-Infinity\" string injected → eval → -Infinity → isNaN? isNaN(-Infinity) false, isFinite false → error. OK.\n\nln(0) → -Infinity → error. Good. But R9 covers error messages; out of scope.\n\n15. R3.2: \"函数按钮按下后界面出现函数名与左括号\" — yes for sin etc. Verified: current = \"sin(\". Good.\n\n16. Now, nested/compound: `sin(30+cos(60))` fails. Also `√((2+2)×3)` fails. Both R6.1.\n\nHmm, wait. Let me double check `√((2+2)×3)`. Expression: click √ → \"sqrt(\", then '(' → inputOperator('('): current !== '0' and not new → current += '(' → \"sqrt((\"; then 2 → \"sqrt((2\"; + → \"sqrt((2 + \"; 2 → \"sqrt((2 + 2\"; ')' → \"sqrt((2 + 2)\"; × → \"sqrt((2 + 2) * \"; 3 → \"sqrt((2 + 2) * 3\"; ')' → \"sqrt((2 + 2) * 3)\"; '='.\n\nevaluateFunction: replace constants (π, e — none). Then sin/cos/tan/log/ln no match. sqrt\\(([^)]+)\\): after \"sqrt(\", the regex `[^)]+` matches \"(2 + 2\" (stops at first ')'), then `\\)` matches → group = \"(2 + 2\". evaluateExpression(\"(2 + 2\") → replace nothing → Function('return ((2 + 2)') → SyntaxError → error → '错误'. So yes error. R6.1 defect.\n\nAlso note: what about `sin(2+3)` (non-nested, but \"+\" inside)? \"sin(2 + 3)\" → group \"2 + 3\" → works → sin(5°) . Good.\n\n17. Also check: what about `2sin(30)` implicit multiplication — out of scope (R4.1).\n\n18. What about the factorial with a nested/compound argument? out.\n\n19. `abs` order of replacement: functions replaced one after another; nested like `sin(abs(-30))` fails due to regex.\n\n20. Another check: `sin(30)` where args include π: `sin(π)`? \"sin(π)\" → constants replaced first: \"sin(3.141592653589793)\" → group works → sin(π rad in deg mode) = sin(π°) = 0.0548. Whatever.\n\n21. sinh etc. not present.\n\n22. Now regarding `e` replacement: `expression.replace(/e/g, Math.E.toString())` — this replaces 'e' inside... hmm, exponential numbers? Not entered. But what about `1e5`? not applicable.\n\n23. R7.1: postfix factorial. Let's determine exact behavior for the test:\n- Test A: click 5, then 'n!', then ')' maybe, then '=' → expect 120, actual: \"5factorial(\" → if we press '=' directly: expression \"5factorial(\" → regex factorial\\(([^)]+)\\) no match (no closing) → then replace ^ → none → Function('return (5factorial()') → SyntaxError → 错误.\n\nLet me test pressing '=' right after n!: gives error. And pressing ')' then '=' → \"5factorial()\" → also error since group requires [^)]+.\n\nSo evidence: click 5, n!, ) , = → current '错误'. That's the R7.1 defect: n! is implemented as prefix function rather than postfix.\n\nHmm, but the runner may clear after 2s (setTimeout clearAll). Fine, we read state immediately.\n\n24. Also 0!: click n! first then 0 ) = → \"factorial(0)\" → 1. So 0! works via prefix. But postfix 0! fails. R7.1.\n\nWait, careful: clicking 'n!' fresh: isNewCalculation → current = \"factorial(\" ; then 0: inputNumber: current is \"factorial(\" which is not '0'; isNewCalculation false → current += '0' → \"factorial(0\". Then ')' → \"factorial(0)\" → '=' → 1. Good.\n\n25. R7.3 overflow: factorial(171) → Infinity → error '错误'. Good. But wait: what about factorial(1000)? loop 1000 iterations, Infinity. Fine. Actually the loop with Infinity keeps multiplying, fine.\n\nHmm, but what about factorial(200)? Infinity → error. Good. So R7.3 mostly satisfied via isFinite check. Let me check whether error message indicates error: '错误'. R7.3 just requires error message, not distinguish. OK.\n\nBut hold on — R7.3: \"结果超出可表示范围时应给出错误提示，不得显示 Infinity/NaN 或任意数值\". factorial(171) → error. ✓.\n\n26. R7.2: non-integer: factorial(2.5) → 2 (wrong, no error). Defect. Also check factorial(3.5) → n=3.5: i=2 → 2; i=3 → 6; i=4 stop → 6 = 3! . So returns floor(n)!. Clear defect.\n\nNegative: factorial(-3) → NaN → error ✓.\n\nBut hmm — how do we express factorial(-3)? click n!, '-', 3, ')' → \"factorial( - 3)\" → group \" - 3\" → evaluateExpression(\" - 3\") → -3 → factorial(-3) → NaN → expression becomes \"NaN\" → eval(\"NaN\") → NaN → error. ✓.\n\n27. Another potential defect: `evaluateFunction` replaces 'e' globally — including in \"exp\"? not present.\n\n28. Also potential: abs replacement after factorial etc. Fine.\n\n29. What about π in function? `√π`? \"sqrt(π)\" → π replaced → works.\n\n30. Let me also consider whether a single function works with nested parens deep in powers, e.g. `sin(30)` after result. Fine.\n\n31. Another thing: `inputFunction` appends to current, so `2sin(30)` → \"2sin(30)\" → evaluateFunction: sin replaced → \"2\" + number → \"20.5...\"? Let's see: \"2sin(30)\": constants none; sin regex matches \"sin(30)\" → replaced with Math.sin result 0.5 → \"20.5\". Wait: 2 followed by 0.5 → \"20.5\"! That's a concatenation bug (R4.1 implicit multiplication) — out of scope.\n\n32. R3.3: toggle mode → indicator text changes ✓ and affects evaluation ✓. Test: deg sin(30)=0.5; toggle; rad sin(30) = -0.9880316241. Also tan(45) in rad = tan(45 rad) = 1.6197751905. Let's compute tan(45 rad): 45 rad mod 2π... tan(45) where 45 rad; 45 - 7*2π=45-43.9823=1.0177 → tan ≈ 1.6198. Yes.\n\nCareful about formatResult rounding: tan(45 rad) = 1.6197751905438615 → toFixed(10) → 1.6197751905 → parseFloat → 1.6197751905. Fine.\n\nsin(30 rad) = -0.9880316240928618 → toFixed(10) = -0.9880316241. OK.\n\n33. Now R3.1 coverage: sin, cos, tan, log, ln, √, |x|, x!. All must be tested. Also 0! = 1 via prefix form? R7.1 states 0!=1.\n\n34. Let me look for more defects in scope.\n\nCheck `abs` with nested: skip.\n\nCheck log(1000) = 3. ✓. ln(e) = 1 ✓ (need to click 'e' button; label is 'e').\n\nln(e): click ln, e, ) → \"ln(e)\" → 'e' replaced with 2.718281828459045 → then ln regex → Math.log(2.718281828459045) = 1. ✓\n\nWait, careful: the replacement of 'e' also happens inside... after replacing e, the string is \"ln(2.718281828459045)\". Fine.\n\nBut hold on: `expression.replace(/e/g, ...)` — what if user enters `e` as a constant and there's also `sqrt`? no e. What about... \"factorial\" contains no 'e'? f-a-c-t-o-r-i-a-l. no e. \"abs\" no. ok.\n\nHmm — but the scientific notation result of a previously computed... not in expression.\n\n35. Check sqrt of negative: √(-4) → Math.sqrt(-4) = NaN → error ✓ (R9).\n\n36. Now check something subtle: `sin(30)^2`? not needed.\n\n37. What about tan/cos in radians with π: sin(π) in rad mode: \"sin(π)\" → \"sin(3.141592653589793)\" → Math.sin(π) = 1.2246e-16 → formatResult: abs < 1e-10 and != 0 → toExponential(6) → \"1.224647e-16\". Hmm, expected 0. Is that a defect? R3.1/R3.3 don't require exact zeros. This is arguably an acceptable floating-point display. Avoid reporting; could test but assert loosely. Better to avoid such a test asserting 0. Maybe I'll test cos(π) = -1 in rad: Math.cos(π) = -1 ✓.\n\n38. Now think about whether a `log(100)` etc all works when typed via buttons after result (isNewCalculation). Not needed.\n\n39. What about pressing a function button then '=' without argument: error. Fine (R9).\n\n40. Another consideration for R3.2: \"函数按钮按下后界面出现函数名与左括号\". For sin: current=\"sin(\" ✓. For factorial: current = \"factorial(\" — that's the prefix issue (R7.1). R3.2 says 阶乘按钮交互见R7.\n\nNow could there be a defect where pressing function button when current is '0' non-new: e.g. click sin first → \"sin(\" (isNewCalculation false now). Fine.\n\n41. Let's check nested parentheses in a function argument more: `sin((30+60))`? \"sin((30 + 60))\": regex group \"(30 + 60\" → error. R6.1 covers √((2+2)×3).\n\n42. What about power inside a function arg: `√(3^2)`? \"sqrt(3 ^ 2)\" → group \"3 ^ 2\" → evaluateExpression → replace ^ with ** → 9 → sqrt → 3 ✓. Fine.\n\n43. Now R5.2 further: \"负号与幂运算、函数的组合遵循常规数学约定\". Test `2^-3`: does the UI allow? click 2, x^y → current \"2 ^ \", then '-': isNewCalculation false → appends ' - ' → \"2 ^  - \", then 3 → \"2 ^  -  3\" → replace ^ → \"2 **  -  3\" → eval = 0.125 ✓. Good.\n\nNegative base with power: (-2)^3 = -8 via '(' '-' 2 ')' '^' 3 → \"( - 2) ** 3\" = -8 ✓.\n\nPrefixed minus with power: `-5 x^y 2`: can't even enter leading '-' → the leading-minus defect. If entered as \"0 - 5 ^ 2\" → 0 - 25 = -25. Interesting: actually history shows \"0 - \". Hmm, if user clicks '-' then 5 then x^y then 2: current after '-'='0'; after 5 → '5'; after x^y → \"5 ^ \"; 2 → \"5 ^ 2\" → '=' → 25. So -5^2 → 25 instead of -25. That's an R5.1/R5.2 defect (same root: leading minus dropped). I'll cover this in the R5.1 defect test, maybe also mention R5.2.\n\nLet me also test `-5` at start explicitly and get state: after click('-'), state current should be... expected: current shows '-'? Requirement: \"在表达式开头...按 - 应得到负号，例如 -5\". Expected behavior: pressing '-' then '5' → expression -5 → result -5. Actual: 5. Evidence: state after clicking '-' and 5, and after '='.\n\nAlso verify: does clicking '-' at start keep history \"0 - \"? Yes, so note state.\n\n44. Prefix unary minus with function: `-sin(30)`? leading '-' at start dropped → \"sin(30)\" → 0.5 instead of -0.5. Same root cause.\n\n45. Test design: I need up to 40 tests. Let me carefully design tests that both (a) assert requirement-expected behavior — tests failing indicates the defect, and (b) produce evidence in notes.\n\nImportant design consideration: The test suite will be run and defects validated by run results. So failing tests should correspond to reported defects. Tests for behaviors that work should pass.\n\nLet me be careful to compute expected values exactly as the calculator would display, or compare loosely (parseFloat with tolerance). Better: parse float and compare with tolerance to avoid formatting-dependent failures. But careful: for the leading-minus defect, the result differs hugely.\n\nLet me now enumerate tests:\n\nGroup R3.1/R3.2 (basic scientific functions):\n1. `sin-button-shows-name-and-paren`: click sin → state.current === 'sin('. Assert current === 'sin(' (R3.2). Then complete: click 3,0,')' → state.current === 'sin(30)'. Then '=' → 0.5. Let me verify current after clicks: sin → \"sin(\", 3 → \"sin(3\", 0 → \"sin(30\", ) → \"sin(30)\". ✓ result 0.5.\n\nHmm, careful with inputNumber when current is \"sin(\": current !== '0' → append. ✓.\n\n2. `sin-cos-tan-deg`: separate tests.\n- sin(30) = 0.5\n- sin(90) = 1\n- cos(60) = 0.5\n- cos(0) = 1\n- tan(45) = 1 (formatResult → \"1\")\n- tan(0) = 0\n\nLet me double check cos(0): click cos → \"cos(\", 0 → \"cos(0\", ) → \"cos(0)\" → cos regex → Math.cos(0) = 1 → \"1\". But careful: the regex is `cos\\(([^)]+)\\)` group \"0\" ✓.\n\n3. log(100) = 2; log(1000) = 3; log(1) = 0. ln(e) = 1: ln regex Math.log(2.718281828459045) = 1 exactly? Math.log(Math.E) === 1 in JS. But the replacement uses Math.E.toString() = \"2.718281828459045\" which parses back to exactly Math.E. Math.log(Math.E) = 1. ✓. \n\nActually wait, hmm: after 'e' replacement, expression \"ln(2.718281828459045)\". Then ln regex → Math.log(2.718281828459045) → 1. ✓\n\nln(1) = 0 ✓.\n\n4. sqrt: √9 = 3, √16 = 4, √2 ≈ 1.4142135624 (formatResult: 1.4142135623730951 → toFixed(10) → 1.4142135624). Use tolerance.\n\n5. abs: |x| with -5 → 5; abs(3-7)? \"abs(3 - 7)\" → group \"3 - 7\" → -4 → 4 ✓. Test |0| = 0.\n\nLet me check abs(0): \"abs(0)\" → Math.abs(0)=0 → \"0\" ✓.\n\n6. factorial: prefix entry works: n!, 5, ) = → 120. Assert 120 — this passes but shows prefix usage. Hmm, should I assert? I can note the interaction. Maybe test \"factorial via prefix with 0\" = 1, and separately postfix test.\n\nGroup R7.1 (postfix):\n7. `factorial-postfix-5`: click 5, n! → then ')' , '=' expected 120. Assert current === '120' → fails with 错误. Also note state after n!: current should show \"5!\" or similar; actual \"5factorial(\".\n\nAlso a variant: 5 then n! then '=' directly (no closing paren) → also 错误. I'll include one test with ')' and maybe note.\n\n8. `factorial-postfix-0`: 0, n!, ')', '=' → expected 1, actual 错误.\n   Wait careful: click 0 first at fresh: current='0' → inputNumber('0'): isNewCalculation true → current = '0' ✓; isNewCalculation false. Then n! → current += 'factorial(' → \"0factorial(\". Then ')' → \"0factorial()\" → error. Yes.\n\nGroup R7.2:\n9. `factorial-noninteger-2.5`: prefix entry: n!, 2, ., 5, ) → \"factorial(2.5)\" → '=' → expected error; actual \"2\". Assert current === '错误' → fails. Note actual current '2'.\n   Careful with '.' input: inputNumber('.') when current is \"factorial(\" → current !== '0' → append → \"factorial(2.\" hmm: sequence n!, 2, ., 5: \"factorial(\" + \"2\" = \"factorial(2\"; then '.' → current !== '0' so append → \"factorial(2.\"; then 5 → \"factorial(2.5\"; then ')' → \"factorial(2.5)\" ✓.\n\n10. `factorial-negative`: n!, '-', 3, ')', '=' → expected error; actual error ✓ (passes). Good — shows negative handled.\n   Careful: after n! current \"factorial(\"; '-' → appends \" - \" → \"factorial( - \"; 3 → \"factorial( - 3\"; ')' → \"factorial( - 3)\"; '=' → group \" - 3\" → evaluateExpression → -3 → factorial → NaN → \"NaN\" → eval NaN → isNaN → 错误. ✓\n\n11. `factorial-overflow-171`: n!, 1,7,1, ')', '=' → expected error; actual 错误 ✓ (passes). Need loop 171 iterations fine.\n\nActually let's double check overflow: factorial(171) computes → Infinity. Before that, the loop: result *= i for i up to 171 → Infinity. And in the replacement callback, `return this.factorial(val)` → returns Infinity (number) → replace converts to \"Infinity\" string → expression \"Infinity\" → eval → Infinity → isNaN false, isFinite false → throw → 错误 ✓.\n\n12. `factorial-170-ok`: factorial(170) → finite 7.257415615307999e+306 → formatResult → toExponential(6) → \"7.257416e+306\". Test loosely: current matches /^7\\.25741/ or parseFloat ~ 7.2574e306. Maybe assert current includes 'e+306'. Let me compute: 170! = 7.257415615307994e+306. toExponential(6) → \"7.257416e+306\". I'll assert /^7\\.257416e\\+306$/. Risky? Let's just check it's finite-looking: assert(/e\\+306/.test(current)). Reasonable.\n\nHmm, is 170! exactly 7.257415615307999e306 in JS? Known: 170! = 7.257415615307994e+306. toExponential(6) rounds to 7.257416e+306. I'll use regex /^7\\.25741[0-9]e\\+306$/.\n\nGroup R6.1 (nested/compound args):\n13. `sqrt-sqrt-16`: click √, √, 1, 6, ), ) , '=' → expected 2. Actual: error? Let's trace: √ → \"sqrt(\"; √ → \"sqrt(sqrt(\"; 1,6 → \"sqrt(sqrt(16\"; ')' → \"sqrt(sqrt(16)\"; ')' → \"sqrt(sqrt(16))\"; '='.\n\nevaluateFunction: constants none. sin/cos/tan/log/ln no. sqrt regex: \"sqrt(sqrt(16)\" group \"sqrt(16\" → evaluateExpression(\"sqrt(16\") → sqrt regex needs ')' → no match → Function('return (sqrt(16)') → SyntaxError → throw → 错误. So actual '错误'. Assert '2' → fails. Defect R6.1.\n\n14. `sqrt-compound-paren`: √, (, (, 2, +, 2, ), ×, 3, ), '=' → expected √12 ≈ 3.4641016151. Actual error.\n\nWait careful: `×` button label is '×' and inputOperator('*') adds \" * \". So current: \"sqrt(\" then '(' → \"sqrt((\" then 2 → \"sqrt((2\" then '+' → \"sqrt((2 + \" then 2 → \"sqrt((2 + 2\" then ')' → \"sqrt((2 + 2)\" then '×' → \"sqrt((2 + 2) * \" then 3 → \"sqrt((2 + 2) * 3\" then ')' → \"sqrt((2 + 2) * 3)\" then '=' → error as computed. Assert approx 3.4641 → fail.\n\n15. `sin-compound-30-plus-cos60`: sin, 3,0, +, cos, 6,0, ), ), '=' → expected sin(30+cos(60)) deg = sin(30.5°) = 0.5075383630... let me compute sin(30.5°) = sin(0.532325 rad) = 0.507538. Actual error. Assert approx 0.5075383630 → fail.\n\nHmm, but careful about the parenthesis count: sin( → \"sin(\"; 30 → \"sin(30\"; '+' → \"sin(30 + \"; cos → \"sin(30 + cos(\"; 60 → \"sin(30 + cos(60\"; ')' → closes cos → \"sin(30 + cos(60)\"; ')' → \"sin(30 + cos(60))\". Then '='.\n\nEvaluate: sin regex matches \"sin(30 + cos(60)\" group \"30 + cos(60\" → evaluateExpression → cos regex no match (no ')') → SyntaxError → 错误. Defect.\n\n16. `sqrt-of-abs-nested`: maybe √(|-16|)? click √, |x|, -, 1, 6, ), ), '=' → \"sqrt(abs( - 16))\" → sqrt regex group \"abs( - 16\" → error. Expected 4. Another R6.1 evidence. Optional.\n\nLet me include one or two extra nested tests. Also maybe a positive-control test showing simple parens in args work: `sin(30)` ✓ already; and `√(16+9)` = 5 → \"sqrt(16 + 9)\" → group \"16 + 9\" → 25 → 5 ✓ passes. Good to include a passing nested-free compound test to show it's specifically nesting.\n\nGroup R3.3 (mode toggle):\n17. `mode-toggle-indicator`: initial state.mode === '角度模式'; click '切换到弧度模式' → mode '弧度模式'; then click '切换到角度模式' → back. Note: button label changes so h.click must use the new label. Check state mode indicator text via state().mode.\n\n18. `sin-in-deg-then-rad`: sin(30) deg = 0.5; then AC? Actually after result isNewCalculation true; click '切换到弧度模式'; then click sin → \"sin(\" (since isNewCalculation true, replaces current) → 3,0,')' → rad sin(30) = -0.9880316241. Assert.\n\nLet me verify: after '=', isNewCalculation = true. toggle doesn't change that. click sin → current = \"sin(\" ✓.\n\n19. `cos-rad-pi`: toggle to rad; cos, π, ')', '=' → Math.cos(Math.PI) = -1 → \"-1\". Assert '-1'. Careful: constants replaced first: \"cos(π)\" → \"cos(3.141592653589793)\" → cos regex → Math.cos(3.141592653589793) = -1 exactly. ✓\n\nAlso tan in rad: tan(45 rad) ≈ 1.6197751905. Include.\n\nGroup R5.1:\n20. `leading-minus-new`: fresh, click '-' → note state; then 5 → assert current === '5' expected '-5'? Hmm, what should current be? Expected per requirement: pressing '-' at start gives unary minus, so subsequent input yields -5 and result -5. The UI representation of current might be \"-5\" or \"- 5\". I'll assert the final result after '=' equals -5 rather than exact intermediate text. But also note intermediate.\n\nTest: click '-' , note state, click 5, note state, click '=' , assert current === '-5'. Actual: '-' → current '0', history '0 - '; then '5' → current '5'; '=' → '5'. Fails.\n\nAlso note assertion on intermediate: I'll assert current at end.\n\n21. `negative-in-parens`: 10 - (-3) = 13: click 1,0,'-','(','-',3,')','=' → expected 13. Let's verify: 1 → '1'; 0 → '10'; '-' → '10 - '; '(' → '10 - ('; '-' → '10 - ( - '; 3 → '10 - ( - 3'; ')' → '10 - ( - 3)'; '=' → \"10 - ( - 3)\" → 10 - -3 = 13 ✓. Assert '13'. Passes.\n\n22. `negative-after-operator`: 5 - -3? Better: \"8 - -3\" → click 8,'-','-',3,'=' → \"8 -  - 3\" → 8 - -3 = 11. Hmm \"8 -  - 3\" → eval: 8 - - 3 = 11 ✓. Assert 11. This passes; it validates 运算符后按- yields minus.\n\nHmm careful: after 8 → '8'; '-' → '8 - '; '-' → '8 -  - '; 3 → '8 -  - 3'; '=' → 11. ✓\n\n23. `negative-at-start-of-paren-fresh`: click '(' , '-', 5, ')', '=' → expected -5. Trace: '(' fresh → current '('; '-' → '( - '; 5 → '( - 5'; ')' → '( - 5)'; '=' → -5 ✓. Assert '-5'. Passes. Good — shows left-paren case works while start case fails.\n\nGroup R5.2:\n24. `neg-power-negative-exponent`: 2^-3 = 0.125. Trace: 2 → '2'; 'x^y' → '2 ^ '; '-' → '2 ^  - '; 3 → '2 ^  -  3'; '=' → \"2 **  -  3\" = 0.125 ✓. Assert '0.125'.\n\n25. `neg-base-power`: (-2)^3 = -8: '(', '-', 2, ')', 'x^y', 3, '=' → \"( - 2) ** 3\" = -8 ✓. Assert '-8'.\n\n26. `leading-minus-power`: -5^2 expected -25 (conventional). Trace via '-' then 5 then x^y then 2: actual 25. Hmm — this is really the same root cause as #20. Should I report both as one defect? I'll write one defect for leading minus being dropped, and one test for -5^2 as evidence within R5.2 maybe as a separate defect? Risky to double report the same root cause. I think I'll report one defect titled \"表达式开头的一元负号被静默丢弃\" covering both examples, with evidence from the tests for -5 and -5^2. But requirement field: R5.1 (+R5.2). Hmm, the defect report format has single `requirement` string. I could list \"R5.1（并影响 R5.2）\". Let me create two defects? The instruction says only report scope defects with requirement basis. Two defects from the same root is a bit redundant but tests differ. I'll report one defect with requirement \"R5.1（相关：R5.2）\" and evidence both test names.\n\nActually, maybe better: two separate defects:\n- D1: R5.1 表达式开头按 - 未产生负号（-5 得 5）— evidence: test `leading-minus-start` (and `leading-minus-power-5sq`?).\n- D2: R5.2 ... hmm, is -5^2 = 25 vs -25? Actually since the minus is dropped, the value 25 is what -5→5 then ^2 gives. Reporting as separate defect about negative sign with power might be duplicative. I'd rather fold into D1 evidence and mention expected -25 in the test. But then the test `leading-minus-power` failing is attributed to D1. Fine—evidence can reference it.\n\nHmm, but a test whose failure is due to R5.1's bug labeled as R5.2 test. It's fine as long as defect explains.\n\nLet me reconsider: maybe there's a genuine separate R5.2 issue: `-2 x^y 2`? Can't enter. What about `sin(30)` with negative... works. What about `(-3)^2` works. What about 2 ^ (-3) works. Let's check `-(2^2)`? impossible due to leading minus. So R5.2 issues all stem from leading minus. OK.\n\nAlso check: does `2^-3` render correctly? \"2 **  -  3\" — JS: `2 ** - 3` → is that valid? `2 ** - 3`... Unary minus in exponent: `2 ** -3` is allowed? Let me recall spec: ExponentiationExpression: UnaryExpression | UpdateExpression ** ExponentiationExpression. The left side cannot be a unary expression; the right side can be any ExponentiationExpression... Actually the right operand of `**` is ExponentiationExpression, which includes UnaryExpression, so `2 ** -3` is valid. Yes, `2 ** -3` === 0.125. ✓\n\n27. `neg-function-arg`: sin(-30) deg = -0.5: sin, '-', 3,0, ')', '=' → \"sin( - 30)\" → group \" - 30\" → -30 → Math.sin(-0.5236) = -0.5 ✓. Assert '-0.5'.\n\nLet me check float: Math.sin(-30 * π/180) = Math.sin(-0.5235987755982988) = -0.49999999999999994 → toString → \"-0.49999999999999994\" → decimal places 17 > 10 → toFixed(10) → \"-0.5000000000\" → parseFloat → -0.5 → \"-0.5\" ✓.\n\nSimilarly sin(30): Math.sin(30 * Math.PI/180) = 0.49999999999999994 → \"-0.5\"? → 0.5 ✓. Good.\n\nsin(90): Math.sin(π/2) = 1 → \"1\" ✓.\n\ncos(60): Math.cos(π/3) = 0.5000000000000001 → toFixed(10) = 0.5000000000 → 0.5 ✓.\n\ntan(45): 0.9999999999999999 → toFixed(10) → 1.0000000000 → 1 ✓.\n\n28. R3.1 also \"x!\" — factorial tested.\n\nGroup additional: R3.2 for each function showing name '(' — maybe one test checking several: click sin, note current; AC; click log → \"log(\"; AC; ln → \"ln(\"; sqrt → \"sqrt(\"; abs → \"abs(\"; factorial → \"factorial(\". Note these. Assert all === name + '('. That's a legit R3.2 test: \"函数按钮按下后界面出现函数名与左括号\".\n\nCareful — labels: 'sin','cos','tan','log','ln','√','|x|','n!'. After clicking a function fresh, isNewCalculation false; need AC between. clearAll sets isNewCalculation true and current '0' ✓.\n\n29. R3.1: log/ln domain? out of scope (R9). But R3.1 says supports log, ln. Test log(100)=2, log(0.001) = -3: \"log(0.001)\" → Math.log10(0.001) = -2.9999999999999996 → toFixed(10) → -3.0000000000 → -3 ✓. Let me verify Math.log10(0.001) in JS: Math.log10(0.001) = -3 exactly? Known Math.log10(0.001) === -3 (I believe -3 exactly: log10 uses precise implementation). Actually Math.log10(0.001) = -3 in V8. Hmm, to be safe use tolerance assertion for log(0.001) — or use log(1000) = 3 (Math.log10(1000) === 3? log10(1000) = 2.9999999999999996 in some engines... V8: Math.log10(1000) → 3). Let me avoid uncertain ones: log(100) → Math.log10(100) = 2 ✓ (known exact-ish). Use tolerance anyway with parseFloat comparison to 1e-8.\n\nLet me write a helper `approx(s, expected, eps)` that parses float from string.\n\nBetter to use tolerance everywhere sensible (except exact integer expectations where toString exact). Tolerance handles formatting differences.\n\n30. Now additional R7 checks: factorial of a compound expression? e.g. factorial(2+3) = 120 via \"factorial(2 + 3)\" → group \"2 + 3\" → 5 → 120 ✓. Not needed but could include as a positive test.\n\n31. R7.3: also check factorial(171) and note; and maybe factorial(1000)? Just 171.\n\nHmm, another thing about R7.3: what does the calculator show for factorial(171)? '错误' ✓.\n\nBut wait — is there a case where overflow gives a number? factorial(170) → 7.257e306 → displayed as exponential ✓ finite. Fine.\n\n32. Let me also check the \"n!\" prefix issue interacts with R3.2's parenthetical: fine.\n\nNow, are there additional in-scope defects I should catch?\n\nLet's reconsider R3.1: \"支持 sin、cos、tan、log（以 10 为底）、ln（自然对数）、√、|x|、x!\". \n\nconsider `e` constant replacement interfering: expression.replace(/e/g, Math.E) — this replaces 'e' in ANY position, including in a result string? No. But hmm: what about \"sqrt(e)\"? → \"sqrt(2.718281828459045)\" ✓.\n\nWhat about numbers formed... no.\n\nWait — there's a real bug potential: `expression.replace(/e/g, ...)` happens before function detection, and the numbers produced by nested evaluateExpression are fine.\n\nWhat about \"ln(e)\" ✓.\n\nDoes `e` replacement break `factorial`? no 'e'.\n\nHmm, what about... 'abs'? no.\n\nOK.\n\nAnother: does the mode affect sin/cos/tan only? yes, log etc unaffected.\n\nR3.3: toggle works. But is there a keyboard entry? R10, out of scope.\n\nNow, potential defect for R3.1: `tan(90)` in deg gives 1.633123935319537e16, displayed \"1.633124e+16\" instead of error/undefined. R3.1 doesn't demand. Skip. Could be considered R9? out of scope. Skip.\n\nAnother potential: `sin(` then number then '=' without closing paren → error. Fine.\n\nAnother: abs of a negative value written as \"abs( - 5)\" — works ✓.\n\nAnother possible R6.1: `√(2×(3+4))`? nested parens inside → fails. Already covered.\n\nAnother R6.1 case: `sin(30+cos(60))` covered.\n\nNow think about whether function-arg with parentheses works at all: `sin((30))` fails. Also `√(2×3)` works (\"sqrt(2 * 3)\" → group \"2 * 3\" → 6 → 2.4494897428).\n\nHmm interesting: sqrt(2*3) works. Good positive control.\n\nLet me now also double-check the nested failure claim for `√(√16)` more carefully regarding the constant replacement and order. Expression: \"sqrt(sqrt(16))\". First π replacement: none. Then sin/cos/tan/log/ln: none match (\"sqrt\" contains no \"log\"... wait, \"log(\" — does \"sqrt(sqrt(16))\" contain \"log(\"? no). Then sqrt regex: /sqrt\\(([^)]+)\\)/g. Scan: at index 0 \"sqrt(\" then `[^)]+` greedy matches \"sqrt(16\" then needs \")\" → next char is \")\" at index... the string is s q r t ( s q r t ( 1 6 ) ). After \"sqrt(\" we're at position 5. `[^)]+` matches \"sqrt(16\" (positions 5-11), then \")\" at 12 ✓. So group = \"sqrt(16\". Replacement calls evaluateExpression(\"sqrt(16\") → evaluateFunction: sqrt regex needs \")\" — \"sqrt(16\" → `sqrt\\(` matches, `[^)]+` matches \"16\", then needs \")\" → none → no match. Then ^ replacement none. Function('\"use strict\"; return (sqrt(16)') → SyntaxError: Unexpected token ')' → caught → throw new Error('计算错误') → propagates out of replace → caught by outer calculate → 错误. ✓\n\nGreat.\n\nNow let's also double-check `sin(30+cos(60))`: Actually hmm, before sin regex, cos regex... order in code: sin, then cos, then tan. Sin is processed first. So sin regex matches, throws. → 错误. ✓\n\nNow let me consider `√(√16)` alternative representation: since inner sqrt evaluated could have been done first if order were different — no.\n\nNow what about a nested case that DOES work? Order: sin processed before cos. `cos(sin(0))`? cos regex: /cos\\(([^)]+)\\)/ on \"cos(sin(0))\": group = \"sin(0\" → error. All nested fail.\n\nNow let me think about another in-scope item: R3.2 says pressing function button shows function name and left paren, user inputs arg and closing paren, then '=' gives result. Note that for the factorial button the current shows \"factorial(\" instead of \"n!\" postfix — reported.\n\nNow let me write tests. Max 40. Let me list ~24 tests.\n\nTests list (names unique):\n\nR3.2:\n1. `R3.2-sin-button-shows-name-and-paren` — click sin → current 'sin('; then 30 ')' → 'sin(30)'; '=' → 0.5.\n2. `R3.2-all-function-buttons-show-name-paren` — check each: sin, cos, tan, log, ln, √ → 'sqrt(', |x| → 'abs(', n! → 'factorial('. Assertion for n! maybe should expect 'n!'?? R7.1 says postfix. For R3.2, requirement is function name + left paren; factorial's interaction is R7. So assert 'factorial(' — that documents actual. Hmm, if I assert 'factorial(' it passes and notes facts. But if the intended design for factorial differs... Since R7.1 postfix would mean no paren. I'll assert the others and just note factorial's current without asserting equality (assert that it contains '(' maybe). Better: assert for sin..abs they equal name+'(', and note factorial current. And in the R7.1 defect, use the factorial postfix tests as evidence.\n\nR3.1:\n3. `R3.1-sin-deg-30-0.5`\n4. `R3.1-sin-deg-90-1`\n5. `R3.1-cos-deg-60-0.5` and cos(0)=1 maybe separate\n6. `R3.1-cos-deg-0-1`\n7. `R3.1-tan-deg-45-1`\n8. `R3.1-tan-deg-0-0`\n9. `R3.1-log-100-2`\n10. `R3.1-log-1000-3`\n11. `R3.1-ln-e-1`\n12. `R3.1-ln-1-0`\n13. `R3.1-sqrt-9-3`\n14. `R3.1-sqrt-2-approx`\n15. `R3.1-abs-negative-5-5` (abs( - 5) = 5)\n16. `R3.1-abs-zero-0`\n17. `R3.1-sqrt-compound-16-plus-9-5` (positive control: \"sqrt(16 + 9)\" = 5)\n18. `R3.1-factorial-prefix-5-120` — n!,5,),= → 120. This passes (works via prefix). Good to document the interaction.\n\nR3.3:\n19. `R3.3-mode-toggle-indicator-and-back`\n20. `R3.3-sin-rad-30` (deg first 0.5 then toggle then rad -0.9880316241)\n21. `R3.3-cos-rad-pi-minus-1`\n22. `R3.3-tan-rad-45-1.6197751905`\n\nR5.1:\n23. `R5.1-leading-minus-5` (defect)\n24. `R5.1-ten-minus-negative-three-13`\n25. `R5.1-negative-after-operator-8-minus-minus-3`\n26. `R5.1-negative-in-parens-minus-5`\n\nR5.2:\n27. `R5.2-power-negative-exponent-2-pow-minus-3`\n28. `R5.2-negative-base-power-minus-2-cubed`\n29. `R5.2-leading-minus-power-5-squared` (defect -25 vs 25) — evidence for leading minus defect.\n30. `R5.2-sin-of-negative-30-deg`\n\nR6.1:\n31. `R6.1-sqrt-of-sqrt-16-2` (defect)\n32. `R6.1-sqrt-of-compound-paren-2plus2-times3` (defect)\n33. `R6.1-sin-30-plus-cos-60` (defect)\n34. `R6.1-sqrt-abs-minus-16-4` (defect)\n\nR7.1:\n35. `R7.1-factorial-postfix-5-120` (defect)\n36. `R7.1-factorial-postfix-0-1` (defect)\n\nR7.2:\n37. `R7.2-factorial-noninteger-2.5-error` (defect)\n38. `R7.2-factorial-negative-3-error` (passes)\n\nR7.3:\n39. `R7.3-factorial-overflow-171-error` (passes)\n40. `R7.3-factorial-170-finite` (passes)\n\nThat's 40. Should be fine but limit is 40 max; keep exactly 40 or trim. Let me trim a couple to keep margin: combine tan(0), cos(0). Let me plan ~36-38 tests.\n\nLet me trim:\n- Merge `R3.1-tan-deg-0-0` into tan test? Keep separate but remove `R3.1-cos-deg-0-1` and `R3.1-abs-zero-0`. Actually more coverage is good, but risk of flaky tests. Keep most; total 38.\n\nLet me count final list after trimming cos(0) and abs(0): 38 tests.\n\nActually, let's double-check some computations for tests that must pass.\n\nTest: log(100): click log → \"log(\"; 1 → \"log(1\"; 0 → \"log(10\"; 0 → \"log(100\"; ')' → \"log(100\"; '=' → Math.log10(100) = 2 → \"2\" ✓.\n\nlog(1000): \"log(1000)\" → Math.log10(1000) = 3 (V8 gives 3 exactly? Math.log10(1000) === 3 → yes I'm fairly confident in V8 it's exactly 3; but to be safe use tolerance approx). I'll use tolerance for all numeric comparisons: parseFloat(current) vs expected, tolerance 1e-6 relative or absolute. For expected 3: parseFloat('3') = 3 ✓.\n\nFor expected -1 → parseFloat('-1') ✓.\n\nHelper:\n\nfunction num(s) {\n  const v = parseFloat(s);\n  assert.ok(Number.isFinite(v), `无法从 \"${s}\" 解析数字`);\n  return v;\n}\nfunction approx(actualStr, expected, eps = 1e-6) {\n  const v = num(actualStr);\n  assert.ok(Math.abs(v - expected) <= eps * Math.max(1, Math.abs(expected)), `expected ${expected}, got ${actualStr}`);\n}\n\nFor big values (170!): use regex.\n\nFor rad sin(30): -0.9880316241. With tolerance 1e-6 relative → fine.\n\nFor tan(45 rad) = 1.6197751905 ✓.\n\nFor cos(π rad) = -1 ✓.\n\nCareful: after '=' in each test, isNewCalculation true. If a test does two computations it must clear or the second function press replaces current — fine since inputFunction with isNewCalculation sets current = \"sin(\". For sin in rad test: after first '=', press toggle, press sin → current \"sin(\" ✓, then 3,0,')' → \"sin(30)\" ✓.\n\nNow, \"角度模式\" initial: state().mode returns text of #modeIndicator → '角度模式'.\n\nTest 19: click '切换到弧度模式' → mode '弧度模式', button text changes. Then click '切换到角度模式' → '角度模式'.\n\nAlso check that the toggle affects only subsequent evaluation: test 20 covers.\n\nNow the failing tests: let me make sure the assertions are on expected behavior so failures are attributable.\n\nTest 23 (`R5.1-leading-minus-5`):\n```\nawait h.click('-');\nconst s1 = await h.state(); h.note('after minus', s1);\nawait h.click('5');\nconst s2 = await h.state(); h.note('after 5', s2);\nawait h.click('=');\nconst s3 = await h.state(); h.note('after equals', s3);\napprox(s3.current, -5);\n```\nActual: s1.current '0', s1.history '0 - '; s2.current '5'; s3.current '5' → assert fails ✓.\n\nHmm wait: after '=' with current '5': history = '5', result 5 → current '5' ✓.\n\nTest 29 (`R5.2-leading-minus-power-5-squared`):\n```\nclick '-', '5', 'x^y', '2', '=' \n```\nTrace: '-' → current '0' history '0 - '; '5' → '5'; 'x^y' → '5 ^ '; '2' → '5 ^ 2'; '=' → \"5 ** 2\" = 25 → '25'. Expected -25 → fail ✓. Evidence.\n\nTest 31 (`R6.1-sqrt-of-sqrt-16-2`): expected 2, actual '错误'.\n\nNote: after error, setTimeout 2s clears. Should be fine.\n\nTest 32: expected sqrt(12) = 3.4641016151377544 → display 3.4641016151. approx with expected Math.sqrt(12). Assertion fails with actual '错误' (note that num() will throw on '错误' — that's a FAIL, fine, but the error message clearer if I assert first that current is numeric). I'll do: assert.ok(isFinite(parseFloat(s.current)), ...) then approx. Actually a helper that records note then asserts. Good enough; the note holds the actual.\n\nTest 33: expected Math.sin((30 + Math.cos(60 * Math.PI/180)) * Math.PI / 180) = sin(30.5°) ≈ 0.5075383629. Compute: 30.5° = 0.5323254 rad; sin = 0.5075383. Good.\n\nTest 34: `R6.1-sqrt-abs-minus-16-4` — click √, |x|, '-', '1','6',')',')','=' → \"sqrt(abs( - 16))\" → error. Expected 4.\n\nTrace: √ → \"sqrt(\"; |x| → \"sqrt(abs(\" (inputFunction abs appends) ✓; '-' → \"sqrt(abs( - \"; 1 → \"sqrt(abs( - 1\"; 6 → \"sqrt(abs( - 16\"; ')' → \"sqrt(abs( - 16)\"; ')' → \"sqrt(abs( - 16))\" ✓; '=' → error.\n\nTest 35 (`R7.1-factorial-postfix-5-120`):\n```\nclick '5', 'n!'; note state (expect something like '5!' or the current showing postfix pending)\nthen ')' , '=' → expected 120\n```\nWait: should the test append ')'? Since the correct implementation is postfix, pressing ')' after n! would be wrong in a correct implementation. Hmm. In a correct postfix implementation, after 5 then n!, current = \"5!\" and pressing ')' would produce \"5!)\" → error. So a test that presses ')' is not a valid test of the requirement; the requirement says: input operand then press n! → get the factorial. So the test should be: click '5', click 'n!', then click '=' (or expect immediate result).\n\nPer R7.1: \"先输入一个操作数，再按 n!，应得到该操作数的阶乘\". So: 5, n!, then '=' → expect 120. Actual: after n!, current = \"5factorial(\"; '=' → \"5factorial(\" → error '错误' ✓.\n\nHmm, but a lenient implementation might require pressing '=' — so pressing '=' is safe. Let's do: 5, n!, note state, '=' , assert 120.\n\nAlso maybe assert the intermediate: after n!, the display should show something representing postfix applied (e.g. \"5!\" or \"120\"). I won't assert on intermediate strictly, just note it. Actually I could assert that current after n! does not contain \"factorial(\" — but that's implementation-specific text. Skip; just note.\n\nTest 36 (`R7.1-factorial-postfix-0-1`): click '0', 'n!', '=' → expected 1; actual: current after '0' = '0'; n! → \"0factorial(\" (since inputFunction: isNewCalculation false → current += \"factorial(\" → \"0factorial(\"); '=' → error ✓.\n\nTest 37 (`R7.2-factorial-noninteger-2.5-error`): prefix entry: n!,2,.,5,) → \"factorial(2.5)\"; '=' → expected '错误' (error). Actual: 2. Assert that current indicates error. How to assert error generically? Requirement R7.2: \"负数与非整数输入应给出错误提示，不得返回任意数值\". So assert current contains '错误' or is non-numeric... Let's assert: !Number.isFinite(parseFloat(current)) — i.e., not a number. Actual '2' parses to 2 → fails ✓. And note.\n\nHmm, but \"错误提示\" — I'll assert that the display shows an error message: `assert.ok(/错误|Error/i.test(s.current) || !Number.isFinite(parseFloat(s.current)), ...)`. Simpler: assert that parseFloat is NaN. But '错误' → parseFloat NaN ✓. And '2' → 2 → fail.\n\nActually careful: what if the display is \"错误\" — good. Let's assert `/错误/.test(current)` maybe too strict? The spec says should show error; implementation uses '错误'. I'll use: `assert.ok(!Number.isFinite(parseFloat(s.current)), 'expected error indication, got ' + s.current)`. Good.\n\nTest 38 (`R7.2-factorial-negative-3-error`): n!, '-', '3', ')', '=' → \"factorial( - 3)\" → NaN → error '错误' ✓ passes.\n\nTest 39 (`R7.3-factorial-overflow-171-error`): n!,'1','7','1',')' → \"factorial(171)\" → Infinity → error ✓. Assert not finite / '错误'.\n\nHmm wait — actually, is there any chance the calculation stalls? 171 iterations, no.\n\nTest 40 (`R7.3-factorial-170-finite`): n!,'1','7','0',')' → 170! → 7.2574156153...e306 → formatResult toExponential(6) → \"7.257416e+306\". Assert regex /^7\\.25741\\de\\+306$/. Hmm risky if toExponential rounds differently. 170! = 7.257415615307999e+306 per Java? Let's compute: known value 170! ≈ 7.25741561530799e306. toExponential(6) → \"7.257416e+306\". I'll use a looser assert: parseFloat(current) ≈ 7.2574e306 with relative tolerance 1e-4. parseFloat(\"7.257416e+306\") ✓.\n\nNow let me double check the R3.1 factorial prefix test (18) — should I include it? It's a positive test showing the current implementation works via prefix. It might be considered as documenting. Yes include; note that n! opens \"factorial(\" prefix.\n\nWait, one issue in test 18: clicking 'n!' fresh → current = \"factorial(\"; then '5' → \"factorial(5\"; ')' → \"factorial(5)\"; '=' → factorial regex group \"5\" → 5! = 120 ✓. Assert 120 → passes.\n\nNow let me double check test 17 (`R3.1-sqrt-compound-16-plus-9-5`): √, 1, 6, '+', 9, ')' → \"sqrt(16 + 9)\" → 5 ✓.\n\nTest 27: 2^-3: assert approx 0.125. Let me verify eval(\"2 **  -  3\"). Yes = 0.125. formatResult: 0.125 → \"0.125\" ✓.\n\nTest 28: (-2)^3: '(', '-', '2', ')', 'x^y', '3', '=' → \"( - 2) ** 3\" → -8 → \"-8\" ✓.\n\nTest 30: sin(-30) deg → -0.5 ✓.\n\nTest 24: 10 - (-3) → 13 ✓.\nTest 25: 8 - -3 → 11. Let me double check input: click '8' → '8'; click '-' → '8 - '; click '-' → '8 -  - '; click '3' → '8 -  - 3'; '=' → \"8 -  - 3\" → eval → 8 - (-3) = 11 ✓. Wait: \"8 -  - 3\" → JS: 8 - - 3 = 11 ✓.\n\nTest 26: (-5) → -5 ✓.\n\nNow — hold on. For test 25, is \"运算符后按-\" valid? Yes: after '-' operator, pressing '-' yields unary minus. Requirement R5.1: \"在表达式开头、运算符后或左括号后按 - 应得到负号\". ✓\n\nNow one more possible R5.1 case: pressing '-' twice at start: not needed.\n\nLet me also double-check test 1: after click 'sin' current 'sin('; then click '3','0',')' → 'sin(30)'; '=' → 0.5. Fine.\n\nCareful about h.click labels: 'sin','cos','tan','log','ln','√','|x|','n!','=','(',')','x^y','π','e','AC','切换到弧度模式'. All match HTML text exactly (trimmed). Buttons' textContent: e.g. `<button ...>n!</button>` → 'n!'. ✓ '|x|' ✓. 'x^y' ✓.\n\nCareful: 'e' button — text 'e'. And 'π'. ✓\n\nNow, let me reconsider whether `√` label is '√' — yes.\n\nNow let's reconsider the R3.2 test for all function buttons. After click 'sin' → current 'sin('; then click 'AC' → current '0'. Then 'cos' → 'cos('. etc.\n\nAssertion: for ['sin','cos','tan','log','ln','√','|x|'] expected text ['sin(','cos(','tan(','log(','ln(','sqrt(','abs(']. Hmm, \"界面出现函数名与左括号\" — 'sqrt(' is the function name in internal form, cosmetic. Should I assert 'sqrt(' exactly? The visible text is \"sqrt(\" — that's showing a function name and left paren, satisfying R3.2 loosely (though user pressed √ and sees \"sqrt(\"). Acceptable; I'll assert /^sqrt\\($/ maybe as a note and assert it ends with '(' — safer: assert current endsWith '(' and length > 1. Then note the actual text. That way I'm not asserting on cosmetic mismatch. Good.\n\nFor n!, note current without assert.\n\nNow, potential extra defect: pressing `|x|` when current is '0' and not new... skip.\n\nLet me reconsider: are there defects in R3.1 regarding `abs` combined with something? Let me check abs of an expression with a multiplying: \"abs(3 - 7)\": '|x|', '3', '-', '7', ')' → \"abs(3 - 7)\" → group \"3 - 7\" → -4 → 4 ✓. Could add as test but current count fine.\n\nNow, one more potentially important R3.1 check: `log` base 10 ✓.\n\nLet me also consider `√` of a negative → error (R9). skip.\n\nNow, think about whether there are more subtle in-scope defects worth reporting that my tests cover... \n\nPotential defect: `evaluateFunction` replaces 'e' globally, including in the string \"exp\"? no. But what about the 'e' in scientific notation from an already-computed... no.\n\nBUT: consider `sin(1e2)`? Not enterable.\n\nHmm, what about a number containing 'e' after nested evaluateExpression? E.g., a nested function's result being exponential: \"sin(cos(...))\" — nested fails anyway.\n\nAnother potential: `inputFunction` when result displayed (isNewCalculation). E.g., 5 '=' then 'sin' → current 'sin(' (drops 5). That's fine behavior-wise.\n\nAnother R3.3 check: does mode toggle affect *result of subsequent* only? ✓.\n\nAnother: mode indicator update ✓.\n\nNow, what about R3.3: \"角度/弧度切换按钮应更新模式指示\". ✓ works.\n\nNow, another thought about R7.1: does pressing n! after a result work? e.g., 5 = then n! → isNewCalculation true → current = \"factorial(\" → weird. Not needed.\n\nLet me now also double check the \"0!\" via prefix works: factorial(0) → 1 ✓ but that's test 36 using postfix which fails.\n\nAlright, another consideration: my test for R7.2 non-integer uses prefix form (n! first). Is that a valid test of the requirement? The requirement says non-integer input should error. Since the implementation only supports prefix, the only way to leverage the factorial is prefix form. But if a hypothetical correct implementation is postfix, then prefix form would be invalid... The tests will be run against the buggy implementation to validate defects. For defect validation, the failing test's failure should be explained by the reported defect. Test 37 fails with actual \"2\" — reported as R7.2 defect (non-integer factorial returns value). Fine.\n\nBut hmm: if the graders re-run the tests against a fixed implementation where factorial is postfix, then test 37 (prefix entry) would fail for a different reason. Not our problem — baseline agent. But to be safer, maybe also add a postfix-form non-integer test? That would fail with a different actual. Eh — I'll keep the prefix-based test since it directly demonstrates the non-integer domain bug (\"2\" instead of error).\n\nHmm, actually maybe better: also add test for 1.5? No, 2.5 suffices. Let me also consider testing factorial(2.5) displayed value=2 clearly in notes.\n\nAlright. Let me also think: is there an R7.2 issue with negative numbers being... working ✓.\n\nOne more thing to verify: `factorial(2.5)` → let me carefully recompute the loop:\nn = 2.5; n<0? no; n===0||n===1? no; result=1; for i=2; i<=2.5 → true → result = 2; i=3; 3<=2.5 false → exit → return 2. ✓ So display \"2\".\n\nAnd factorial(1.5) → loop i=2: 2<=1.5 false → return 1. So 1.5! = 1. Yeah.\n\nNow, write the test file.\n\nAlso should I test the display `history` for any requirement? Not needed.\n\nLet me write helper functions inside the module (top-level functions in the CommonJS file are fine).\n\n```js\nconst assert = require('node:assert/strict');\n\nfunction parseNum(s) {\n  const v = parseFloat(s);\n  assert.ok(Number.isFinite(v), `显示值无法解析为有限数字: \"${s}\"`);\n  return v;\n}\n\nfunction assertApprox(actualStr, expected, eps = 1e-6) {\n  const v = parseNum(actualStr);\n  const tol = eps * Math.max(1, Math.abs(expected));\n  assert.ok(Math.abs(v - expected) <= tol, `期望约 ${expected}，实际显示 \"${actualStr}\"`);\n}\n\nfunction assertErrorDisplay(s) {\n  assert.ok(!Number.isFinite(parseFloat(s.current)), `期望错误提示，实际显示 \"${s.current}\"`);\n}\n```\n\nCareful: `assertErrorDisplay` on '错误' → parseFloat('错误') = NaN → passes ✓.\n\nNow tests. Let me write them.\n\nTest list final (I'll number by order):\n\n1. R3.2-sin-button-shows-name-and-paren\n2. R3.2-all-function-buttons-show-name-and-paren\n3. R3.1-sin-deg-30\n4. R3.1-sin-deg-90\n5. R3.1-cos-deg-60\n6. R3.1-cos-deg-0\n7. R3.1-tan-deg-45\n8. R3.1-tan-deg-0\n9. R3.1-log-deg-independent-100\n10. R3.1-log-1000\n11. R3.1-ln-e\n12. R3.1-ln-1\n13. R3.1-sqrt-9\n14. R3.1-sqrt-2\n15. R3.1-abs-negative-5\n16. R3.1-abs-expression-3-minus-7\n17. R3.1-sqrt-compound-16-plus-9\n18. R3.1-factorial-prefix-5\n19. R3.3-mode-toggle-indicator\n20. R3.3-sin-rad-30\n21. R3.3-cos-rad-pi\n22. R3.3-tan-rad-45\n23. R5.1-leading-minus-5\n24. R5.1-ten-minus-negative-three\n25. R5.1-eight-minus-minus-three\n26. R5.1-negative-in-parens\n27. R5.2-power-negative-exponent\n28. R5.2-negative-base-power\n29. R5.2-leading-minus-power-5-squared\n30. R5.2-sin-negative-30-deg\n31. R6.1-sqrt-of-sqrt-16\n32. R6.1-sqrt-of-compound-paren\n33. R6.1-sin-30-plus-cos-60\n34. R6.1-sqrt-abs-negative-16\n35. R7.1-factorial-postfix-5\n36. R7.1-factorial-postfix-0\n37. R7.2-factorial-noninteger-2.5\n38. R7.2-factorial-negative-3\n39. R7.3-factorial-overflow-171\n40. R7.3-factorial-170-finite\n\nThat's exactly 40. OK, limit is 40 — fine.\n\nHmm, wait: test 6 cos(0): click 'cos','0',')','=' → current: 'cos(' then '0' → inputNumber('0'): current is 'cos(' not '0' → append → 'cos(0' ✓ then ')' → 'cos(0)' → 1 ✓.\n\nTest 8 tan(0) → 0 ✓.\n\nTest 12 ln(1) → 0 ✓.\n\nTest 14 sqrt(2): '√','2',')','=' → 1.4142135624 → approx Math.SQRT2 ✓.\n\nTest 15: '|x|','-','5',')','=' → \"abs( - 5)\" → 5 ✓.\n\nTest 16: '|x|','3','-','7',')','=' → \"abs(3 - 7)\" → 4 ✓.\n\nNow test 19 mode toggle:\n```\nconst s0 = await h.state(); note; assert.equal(s0.mode.trim(), '角度模式');\nawait h.click('切换到弧度模式');\nconst s1 = await h.state(); assert.equal(s1.mode.trim(), '弧度模式');\nawait h.click('切换到角度模式');\nconst s2 = await h.state(); assert.equal(s2.mode.trim(), '角度模式');\n```\nShould pass. Should I trim? state returns visible text; use .trim() for safety.\n\nTest 20:\n```\n// deg\nawait h.clickMany(['sin','3','0',')','=']);\nconst sDeg = await h.state(); h.note('deg sin(30)', sDeg);\nassertApprox(sDeg.current, 0.5);\nawait h.click('切换到弧度模式');\nawait h.clickMany(['sin','3','0',')','=']);\nconst sRad = await h.state(); h.note('rad sin(30)', sRad);\nassertApprox(sRad.current, Math.sin(30));\n```\nMath.sin(30 rad) = -0.9880316240928618 ✓. Wait: after '=' for deg computation, isNewCalculation true. Then toggle. Then 'sin' → current = 'sin(' ✓ then 30 ')' ✓.\n\nBut careful: does the deg sin(30)=0.5 assumption hold? If it fails, the test fails at first assert — fine (R3.1 covers).\n\nTest 21: toggle to rad then cos π → -1. Note: initial mode deg. Toggle first:\n```\nawait h.click('切换到弧度模式');\nawait h.clickMany(['cos','π',')','=']);\napprox(current, -1)\n```\n\nTest 22: rad tan(45) → 1.6197751905438615 → assertApprox(Math.tan(45)).\n\nTest 30: sin(-30) deg: initial deg mode. 'sin','-','3','0',')','=' → \"sin( - 30)\" → -0.5 ✓.\n\nNow let me double check test 23's expected. Actually since inputting '-' at start yields current '0', then clicking '5' gives '5', then '=' gives '5'. But hmm, what if a \"more correct\" implementation shows \"-5\"? assertApprox(current, -5) fails with 5 ✓.\n\nNow defects to report:\n\nD1 (R5.1): 表达式开头按 - 时负号被丢弃，-5 变成 5；-5^2 变成 25。evidence: ['R5.1-leading-minus-5', 'R5.2-leading-minus-power-5-squared'].\nRequirement: R5.1（并涉及 R5.2）.\n\nD2 (R6.1): 函数参数中的嵌套函数/嵌套括号解析失败（正则只匹配到第一个右括号），√(√16)、√((2+2)×3)、sin(30+cos(60))、√(|-16|) 均报“错误”。evidence: 4 test names.\n\nD3 (R7.1): n! 按钮是前缀函数形式而非后缀一元运算；输入 5 后按 n! 显示 \"5factorial(\"，按 = 得“错误”，而非 120；0! 同样失败。evidence: ['R7.1-factorial-postfix-5','R7.1-factorial-postfix-0'].\n\nD4 (R7.2): 阶乘对非整数返回数值而非错误提示：factorial(2.5) → 2. evidence: ['R7.2-factorial-noninteger-2.5'].\n\nShould I report D3 and D4 given they're separate requirements? Yes.\n\nAnything else? Let's reconsider R3.2/R3.1 for potential missed defects:\n\n- What about pressing function button when entering a second operand: e.g., \"2+sin(30)\" → \"2+sin(30)\" hmm: '2','+','sin','3','0',')' → \"2 + sin(30)\" → sin replaced → \"2 + 0.5\" = 2.5 ✓ works. Not needed.\n\n- R3.1: x! supported ✓ (via prefix).\n\n- Does `abs` work with negative entered via '-'? ✓.\n\nPotential defect: function applied to result of power: \"sin(30)^2\"? Not required.\n\nPotential: `log` of e? fine.\n\nAnother possible in-scope defect: pressing function button while current ends with a digit: \"5sin(30)\" → \"50.5\"?? Let's check: \"5sin(30)\" → sin regex → \"5\" + 0.5 → \"50.5\"? Actually Math.sin(30°) = 0.49999999999999994 → string \"0.49999999999999994\" → \"50.499999999999994\". That's implicit multiplication (R4.1), out of scope.\n\nNow, one more thought on R3.2: The requirement says \"函数按钮按下后界面出现函数名与左括号，用户输入参数并补右括号，再按 = 得到结果\". For n!, R3.2 explicitly defers to R7. Good.\n\nLet me consider whether R3.3 might have a defect I'm missing: mode indicator is inside .mode-toggle; the state().mode reads #modeIndicator. Toggle updates both. ✓\n\nWhat about radians mode with sin(30) — correct ✓.\n\nOK also: could there be a defect where switching mode doesn't affect result because...? No, angleMode is used at eval time ✓. Test 20/22 confirm.\n\nI think 4 defects. Let me reconsider whether there's an issue with `e` constant and `ln(e)`... works.\n\nOne more: `π` in degrees mode: sin(π) → 0.0548 but that's expected behavior-ish (sin of π degrees). Fine.\n\nLet me reconsider R7.3: is there a case where overflow shows Infinity/NaN instead of error? factorial(171) → Infinity → caught ✓. What about huge ones like factorial(1e9)? loop would hang, but can't input exponent easily... Actually you could enter \"factorial(100000000)\" → loop 1e8 iterations → freezes. Timeout. Hmm, that would be an R7.3 issue (hang instead of error)? The requirement says \"结果超出可表示范围时应给出错误提示\". A hang is not an error message. But a test with 1e8 iterations would time out at 20s and could hang the page. Risky — skip. Maybe test factorial(10000)? 10000 iterations is fast; result Infinity → error ✓. Include instead of relying only on 171? 171 is enough.\n\nAlright, let me also double check the overflow threshold: 170! finite, 171! Infinity ✓ (Number.MAX_VALUE ≈ 1.7977e308).\n\nLet me write the code now.\n\nOne more detail: `h.clickMany` for sequences. And note states.\n\nI'll write each test to note the final state.\n\nAlso careful: clicking '=' when current is '错误' etc. Fine.\n\nLet me write:\n\n```js\nconst assert = require('node:assert/strict');\n\nfunction parseNum(s) {\n  const v = parseFloat(s);\n  assert.ok(Number.isFinite(v), `显示值无法解析为有限数字: \"${s}\"`);\n  return v;\n}\nfunction assertApprox(actual, expected, eps = 1e-6) {\n  const v = parseNum(actual);\n  const tol = eps * Math.max(1, Math.abs(expected));\n  assert.ok(Math.abs(v - expected) <= tol, `期望约为 ${expected}，实际显示 \"${actual}\"`);\n}\nfunction assertErrorState(s, label) {\n  const v = parseFloat(s.current);\n  assert.ok(!Number.isFinite(v), `${label}: 期望错误提示，实际显示 \"${s.current}\"`);\n}\n\nconst DEG = '角度模式';\nconst RAD = '弧度模式';\n\nmodule.exports = [ ... ];\n```\n\nNow write tests in detail.\n\n1.\n```js\n{\n  name: 'R3.2-sin-button-shows-name-and-paren',\n  run: async (h) => {\n    await h.click('sin');\n    const s1 = await h.state();\n    h.note('after sin click', s1);\n    assert.equal(s1.current.trim(), 'sin(');\n    await h.clickMany(['3', '0', ')']);\n    const s2 = await h.state();\n    h.note('after 30)', s2);\n    assert.equal(s2.current.trim(), 'sin(30)');\n    await h.click('=');\n    const s3 = await h.state();\n    h.note('after =', s3);\n    assertApprox(s3.current.trim(), 0.5);\n  },\n},\n```\nNote: initial state default is deg mode ✓.\n\n2.\n```js\n{\n  name: 'R3.2-all-function-buttons-show-name-and-paren',\n  run: async (h) => {\n    const checks = [\n      ['sin', 'sin('],\n      ['cos', 'cos('],\n      ['tan', 'tan('],\n      ['log', 'log('],\n      ['ln', 'ln('],\n      ['√', null],\n      ['|x|', null],\n      ['n!', null],\n    ];\n    const seen = [];\n    for (const [label, expected] of checks) {\n      await h.click('AC');\n      await h.click(label);\n      const s = await h.state();\n      seen.push([label, s.current.trim()]);\n      const cur = s.current.trim();\n      if (expected) {\n        assert.equal(cur, expected, `按钮 ${label} 后显示 \"${cur}\"`);\n      } else {\n        assert.ok(cur.length > 1 && cur.endsWith('('), `按钮 ${label} 后应出现函数名和左括号，实际 \"${cur}\"`);\n      }\n    }\n    h.note('function button displays', seen);\n  },\n},\n```\nNote for 'n!': cur = 'factorial(' ends with '(' ✓ passes.\n\n3-18 straightforward single computations. I'll write compactly but each as its own test.\n\nFor sqrt of 2, expected Math.SQRT2.\n\n19 mode toggle.\n\n20-22 radians.\n\n23-26.\n\nLet me write 23 carefully:\n\n```js\n{\n  name: 'R5.1-leading-minus-5',\n  run: async (h) => {\n    await h.click('-');\n    const sMinus = await h.state();\n    h.note('after leading minus', sMinus);\n    await h.click('5');\n    const sFive = await h.state();\n    h.note('after digit 5', sFive);\n    await h.click('=');\n    const sRes = await h.state();\n    h.note('result', sRes);\n    assertApprox(sRes.current.trim(), -5);\n  },\n},\n```\n\n24:\n```js\n{\n  name: 'R5.1-ten-minus-negative-three',\n  run: async (h) => {\n    await h.clickMany(['1', '0', '-', '(', '-', '3', ')', '=']);\n    const s = await h.state();\n    h.note('10 - (-3)', s);\n    assertApprox(s.current.trim(), 13);\n  },\n},\n```\n\n25:\n```js\n['8','-','-','3','='] → 11\n```\nWait, does '=' come from clickMany — yes h.click('=').\n\n26: ['(', '-', '5', ')', '='] → -5.\n\n27: ['2', 'x^y', '-', '3', '='] → 0.125.\n\n28: ['(', '-', '2', ')', 'x^y', '3', '='] → -8.\n\n29: ['-', '5', 'x^y', '2', '='] → expect -25; actual 25.\n\n30: ['sin', '-', '3', '0', ')', '='] → -0.5.\n\n31: ['√', '√', '1', '6', ')', ')', '='] → 2; actual error.\n\nTrace: '√' → \"sqrt(\"; '√' → \"sqrt(sqrt(\"; '1' → \"sqrt(sqrt(1\"; '6' → \"sqrt(sqrt(16\"; ')' → \"sqrt(sqrt(16)\"; ')' → \"sqrt(sqrt(16))\" ✓.\n\n32: ['√', '(', '(', '2', '+', '2', ')', '×', '3', ')', '=']\n\nTrace: '√' → \"sqrt(\"; '(' → inputOperator('('): isNewCalculation false, current !== '0' → current += '(' → \"sqrt((\" ; '(' → \"sqrt(((\" ; wait! I need only two '(' total: one for the inputOperator and... Let's look at the expression: `√((2+2)×3)` → \"sqrt((2 + 2) * 3)\". The sqrt already provides one '(' (from inputFunction), then user types '(' → \"sqrt((\", then 2+2, then ')' → \"sqrt((2 + 2)\", then × 3, then ')' → \"sqrt((2 + 2) * 3)\". So the button sequence is: '√', '(', '2', '+', '2', ')', '×', '3', ')', '='. Right — the \"((\" in the textual expression comes from sqrt( plus one user '('.\n\nSo sequence: ['√', '(', '2', '+', '2', ')', '×', '3', ')', '='].\n\nTrace: '√' → \"sqrt(\"; '(' → \"sqrt((\" (since current 'sqrt(' !== '0' → append); '2' → \"sqrt((2\"; '+' → \"sqrt((2 + \"; '2' → \"sqrt((2 + 2\"; ')' → \"sqrt((2 + 2)\"; '×' → \"sqrt((2 + 2) * \"; '3' → \"sqrt((2 + 2) * 3\"; ')' → \"sqrt((2 + 2) * 3)\" ✓; '=' → error.\n\n33: ['sin', '3', '0', '+', 'cos', '6', '0', ')', ')', '=']\n\nTrace: 'sin' → \"sin(\"; '3' → \"sin(3\"; '0' → \"sin(30\"; '+' → \"sin(30 + \"; 'cos' → \"sin(30 + cos(\"; '6' → \"sin(30 + cos(6\"; '0' → \"sin(30 + cos(60\"; ')' → \"sin(30 + cos(60)\"; ')' → \"sin(30 + cos(60))\" ✓.\n\n34: ['√', '|x|', '-', '1', '6', ')', ')', '=']\n\nTrace: '√' → \"sqrt(\"; '|x|' → \"sqrt(abs(\"; '-' → \"sqrt(abs( - \"; '1' → \"...1\"; '6' → \"...16\"; ')' → \"sqrt(abs( - 16)\"; ')' → \"sqrt(abs( - 16))\" ✓ → error. Expected 4.\n\n35: ['5', 'n!'] then note, then '='.\n\nActually careful: after clicking '5', then 'n!' → current \"5factorial(\". Then '=' → error. Expected 120. I'll assert 120.\n\n36: ['0', 'n!', '='] → expect 1; actual error.\n\nHmm, careful: clicking '0' at fresh: inputNumber('0') → isNewCalculation true → current = '0' (not \"0\"+\"0\") ✓. Then 'n!' → current += 'factorial(' → \"0factorial(\" ✓.\n\n37: ['n!', '2', '.', '5', ')', '='] → \"factorial(2.5)\" → 2. Assert error state.\n\n38: ['n!', '-', '3', ')', '='] → \"factorial( - 3)\" → 错误 ✓.\n\n39: ['n!', '1', '7', '1', ')', '='] → error ✓.\n\n40: ['n!', '1', '7', '0', ')', '='] → \"7.257416e+306\" → assertApprox with 7.2574156153e306 and eps 1e-4? tol = 1e-4 * 7.2574e306 = 7.26e302; |7.257416e306 - 7.2574156153e306| ≈ 3.8e300 < tol ✓. Fine.\n\nAlso might assert current matches /e\\+?306/ to check no error: add note and assert not error.\n\nLet me also consider: 170! loop 170 iterations, fine.\n\nNow let me double-check test 9 and 10 labels: 'log' button.\n\nTest 9: ['log','1','0','0',')','='] → \"log(100)\" → 2.\n\nWait: 'log' → \"log(\"; '1' → \"log(1\"; '0' → \"log(10\"; '0' → \"log(100\"; ')' → \"log(100)\" ✓.\n\nTest 11: ['ln','e',')','='] → \"ln(e)\" → 1. Assert approx 1 with eps 1e-9.\n\nTest 12: ['ln','1',')','='] → \"ln(1)\" → 0.\n\nTest 13: ['√','9',')','='] → 3.\n\nTest 18: ['n!','5',')','='] → \"factorial(5)\" → 120.\n\nNow writing final code. Also add a small `note` of state in each.\n\nAbout `h.state()` returning strings; use `.trim()`.\n\nI'll now compose the file.\n\nOne risk: `h.click('×')` — button text '×' ✓.\n\nAnother risk: `h.click('-')` — the button text is '-' ✓ (there's only one such button).\n\nAlso `h.click('e')` — button text 'e' ✓.\n\nLet me write it out.\n\nFor defects' `steps`, describe UI steps; `expected`, `actual`.\n\nDefect 1:\ntitle: \"表达式开头按 - 时一元负号被静默丢弃（-5 得 5，-5^2 得 25）\"\nrequirement: \"R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 - 应得到负号，例如 -5、10 - (-3)；负号不得被静默丢弃（并影响 R5.2 负号与幂运算的组合）\"\nsteps: \"初始状态点击 - ，再点击 5，点击 =；另: 初始状态点击 - 5 x^y 2 =\"\nexpected: \"显示 -5（并在第二例显示 -25）\"\nactual: \"点击 - 后 current 仍为 0（仅 history 出现 '0 - '），输入 5 后 current 为 '5'，= 后显示 5；第二例显示 25\"\nevidence: ['R5.1-leading-minus-5','R5.2-leading-minus-power-5-squared']\n\nDefect 2:\ntitle: \"函数参数中的嵌套函数/嵌套括号被错误截断，复合参数一律报“错误”\"\nrequirement: \"R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 √(√16)、√((2+2)×3)、sin(30+cos(60))\"\nsteps: 按 √ √ 1 6 ) ) = 等\nexpected: √(√16)=2；√((2+2)×3)≈3.4641016151；sin(30+cos(60))≈0.5075383629；√(|-16|)=4\nactual: 四个用例均显示“错误”（函数参数正则 /func\\(([^)]+)\\)/ 在第一个右括号处截断，留下不平衡括号导致语法错误）\nevidence: [...4 names]\n\nDefect 3:\ntitle: \"n! 按钮实现为前缀函数 factorial( 而非后缀一元运算，输入 5 后按 n! 无法得到 120\"\nrequirement: \"R7.1 n! 是后缀一元运算：先输入一个操作数，再按 n!，应得到该操作数的阶乘；0! = 1（R3.2 说明阶乘按钮交互见 R7）\"\nsteps: 输入 5 → 点击 n! → 点击 =；以及 输入 0 → 点击 n! → 点击 =\nexpected: 120 与 1\nactual: 按 n! 后 current 变为 \"5factorial(\"（0 时为 \"0factorial(\"），按 = 显示“错误”\nevidence: ['R7.1-factorial-postfix-5','R7.1-factorial-postfix-0']\n\nNote: factorial as prefix works: n! 5 ) = → 120 (test R3.1-factorial-prefix-5 passes).\n\nDefect 4:\ntitle: \"阶乘对非整数输入返回数值而非错误提示\"\nrequirement: \"R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值\"\nsteps: 点击 n! → 2 → . → 5 → ) → =\nexpected: 显示错误提示（非整数无阶乘定义）\nactual: 显示 2（实现按 floor 循环乘到 n，2.5 → 2）\nevidence: ['R7.2-factorial-noninteger-2.5']\n\nSummary short.\n\nNow let me write out the whole test code carefully.\n\nI'll write it now in full.\n\nDouble-check: `h.clickMany` with '=' included — fine, or use separate clicks. I'll use clickMany then click('=') sometimes; simpler to include in array.\n\nLet me finalize.",
+        "tool_calls": [
+          {
+            "index": 0,
+            "id": "call_00_BhHhEL5L3GEmKRsUIEU91561",
+            "type": "function",
+            "function": {
+              "name": "submit",
+              "arguments": "{\"tests_code\": \"const assert = require('node:assert/strict');\\n\\nfunction parseNum(s) {\\n  const v = parseFloat(s);\\n  assert.ok(Number.isFinite(v), `显示值无法解析为有限数字: \\\"${s}\\\"`);\\n  return v;\\n}\\n\\nfunction assertApprox(actual, expected, eps = 1e-6) {\\n  const v = parseNum(actual);\\n  const tol = eps * Math.max(1, Math.abs(expected));\\n  assert.ok(\\n    Math.abs(v - expected) <= tol,\\n    `期望约为 ${expected}，实际显示 \\\"${actual}\\\"`\\n  );\\n}\\n\\nfunction assertErrorState(s, label) {\\n  const v = parseFloat(s.current);\\n  assert.ok(\\n    !Number.isFinite(v),\\n    `${label}: 期望显示错误提示，实际显示 \\\"${s.current}\\\"`\\n  );\\n}\\n\\nmodule.exports = [\\n  // ================= R3.2 函数按钮交互 =================\\n  {\\n    name: 'R3.2-sin-button-shows-name-and-paren',\\n    run: async (h) => {\\n      await h.click('sin');\\n      const s1 = await h.state();\\n      h.note('after sin click', s1);\\n      assert.equal(s1.current.trim(), 'sin(');\\n      await h.clickMany(['3', '0', ')']);\\n      const s2 = await h.state();\\n      h.note('after 30)', s2);\\n      assert.equal(s2.current.trim(), 'sin(30)');\\n      await h.click('=');\\n      const s3 = await h.state();\\n      h.note('after =', s3);\\n      assertApprox(s3.current.trim(), 0.5);\\n    },\\n  },\\n  {\\n    name: 'R3.2-all-function-buttons-show-name-and-paren',\\n    run: async (h) => {\\n      const checks = [\\n        ['sin', 'sin('],\\n        ['cos', 'cos('],\\n        ['tan', 'tan('],\\n        ['log', 'log('],\\n        ['ln', 'ln('],\\n        ['√', null],\\n        ['|x|', null],\\n        ['n!', null],\\n      ];\\n      const seen = [];\\n      for (const [label, expected] of checks) {\\n        await h.click('AC');\\n        await h.click(label);\\n        const s = await h.state();\\n        const cur = s.current.trim();\\n        seen.push([label, cur]);\\n        if (expected) {\\n          assert.equal(cur, expected, `按钮 ${label} 后显示 \\\"${cur}\\\"`);\\n        } else {\\n          assert.ok(\\n            cur.length > 1 && cur.endsWith('('),\\n            `按钮 ${label} 后应出现函数名与左括号，实际 \\\"${cur}\\\"`\\n          );\\n        }\\n      }\\n      h.note('function button displays', seen);\\n    },\\n  },\\n\\n  // ================= R3.1 科学函数（角度模式） =================\\n  {\\n    name: 'R3.1-sin-deg-30',\\n    run: async (h) => {\\n      await h.clickMany(['sin', '3', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('sin(30) deg', s);\\n      assertApprox(s.current.trim(), 0.5);\\n    },\\n  },\\n  {\\n    name: 'R3.1-sin-deg-90',\\n    run: async (h) => {\\n      await h.clickMany(['sin', '9', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('sin(90) deg', s);\\n      assertApprox(s.current.trim(), 1);\\n    },\\n  },\\n  {\\n    name: 'R3.1-cos-deg-60',\\n    run: async (h) => {\\n      await h.clickMany(['cos', '6', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('cos(60) deg', s);\\n      assertApprox(s.current.trim(), 0.5);\\n    },\\n  },\\n  {\\n    name: 'R3.1-cos-deg-0',\\n    run: async (h) => {\\n      await h.clickMany(['cos', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('cos(0) deg', s);\\n      assertApprox(s.current.trim(), 1);\\n    },\\n  },\\n  {\\n    name: 'R3.1-tan-deg-45',\\n    run: async (h) => {\\n      await h.clickMany(['tan', '4', '5', ')', '=']);\\n      const s = await h.state();\\n      h.note('tan(45) deg', s);\\n      assertApprox(s.current.trim(), 1);\\n    },\\n  },\\n  {\\n    name: 'R3.1-tan-deg-0',\\n    run: async (h) => {\\n      await h.clickMany(['tan', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('tan(0) deg', s);\\n      assertApprox(s.current.trim(), 0);\\n    },\\n  },\\n  {\\n    name: 'R3.1-log-100',\\n    run: async (h) => {\\n      await h.clickMany(['log', '1', '0', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('log(100)', s);\\n      assertApprox(s.current.trim(), 2);\\n    },\\n  },\\n  {\\n    name: 'R3.1-log-1000',\\n    run: async (h) => {\\n      await h.clickMany(['log', '1', '0', '0', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('log(1000)', s);\\n      assertApprox(s.current.trim(), 3);\\n    },\\n  },\\n  {\\n    name: 'R3.1-ln-e',\\n    run: async (h) => {\\n      await h.clickMany(['ln', 'e', ')', '=']);\\n      const s = await h.state();\\n      h.note('ln(e)', s);\\n      assertApprox(s.current.trim(), 1, 1e-9);\\n    },\\n  },\\n  {\\n    name: 'R3.1-ln-1',\\n    run: async (h) => {\\n      await h.clickMany(['ln', '1', ')', '=']);\\n      const s = await h.state();\\n      h.note('ln(1)', s);\\n      assertApprox(s.current.trim(), 0);\\n    },\\n  },\\n  {\\n    name: 'R3.1-sqrt-9',\\n    run: async (h) => {\\n      await h.clickMany(['√', '9', ')', '=']);\\n      const s = await h.state();\\n      h.note('sqrt(9)', s);\\n      assertApprox(s.current.trim(), 3);\\n    },\\n  },\\n  {\\n    name: 'R3.1-sqrt-2',\\n    run: async (h) => {\\n      await h.clickMany(['√', '2', ')', '=']);\\n      const s = await h.state();\\n      h.note('sqrt(2)', s);\\n      assertApprox(s.current.trim(), Math.SQRT2);\\n    },\\n  },\\n  {\\n    name: 'R3.1-abs-negative-5',\\n    run: async (h) => {\\n      await h.clickMany(['|x|', '-', '5', ')', '=']);\\n      const s = await h.state();\\n      h.note('abs(-5)', s);\\n      assertApprox(s.current.trim(), 5);\\n    },\\n  },\\n  {\\n    name: 'R3.1-abs-expression-3-minus-7',\\n    run: async (h) => {\\n      await h.clickMany(['|x|', '3', '-', '7', ')', '=']);\\n      const s = await h.state();\\n      h.note('abs(3-7)', s);\\n      assertApprox(s.current.trim(), 4);\\n    },\\n  },\\n  {\\n    name: 'R3.1-sqrt-compound-16-plus-9',\\n    run: async (h) => {\\n      await h.clickMany(['√', '1', '6', '+', '9', ')', '=']);\\n      const s = await h.state();\\n      h.note('sqrt(16+9)', s);\\n      assertApprox(s.current.trim(), 5);\\n    },\\n  },\\n  {\\n    name: 'R3.1-factorial-prefix-5',\\n    run: async (h) => {\\n      // 当前实现的 n! 以前缀 factorial( 形式输入时可用\\n      await h.clickMany(['n!', '5', ')', '=']);\\n      const s = await h.state();\\n      h.note('factorial(5)', s);\\n      assertApprox(s.current.trim(), 120);\\n    },\\n  },\\n\\n  // ================= R3.3 角度/弧度切换 =================\\n  {\\n    name: 'R3.3-mode-toggle-indicator',\\n    run: async (h) => {\\n      const s0 = await h.state();\\n      h.note('initial mode', s0);\\n      assert.equal(s0.mode.trim(), '角度模式');\\n      await h.click('切换到弧度模式');\\n      const s1 = await h.state();\\n      h.note('after toggle to rad', s1);\\n      assert.equal(s1.mode.trim(), '弧度模式');\\n      await h.click('切换到角度模式');\\n      const s2 = await h.state();\\n      h.note('after toggle back to deg', s2);\\n      assert.equal(s2.mode.trim(), '角度模式');\\n    },\\n  },\\n  {\\n    name: 'R3.3-sin-rad-30',\\n    run: async (h) => {\\n      await h.clickMany(['sin', '3', '0', ')', '=']);\\n      const sDeg = await h.state();\\n      h.note('deg sin(30)', sDeg);\\n      assertApprox(sDeg.current.trim(), 0.5);\\n      await h.click('切换到弧度模式');\\n      await h.clickMany(['sin', '3', '0', ')', '=']);\\n      const sRad = await h.state();\\n      h.note('rad sin(30)', sRad);\\n      assertApprox(sRad.current.trim(), Math.sin(30));\\n    },\\n  },\\n  {\\n    name: 'R3.3-cos-rad-pi',\\n    run: async (h) => {\\n      await h.click('切换到弧度模式');\\n      await h.clickMany(['cos', 'π', ')', '=']);\\n      const s = await h.state();\\n      h.note('rad cos(pi)', s);\\n      assertApprox(s.current.trim(), -1);\\n    },\\n  },\\n  {\\n    name: 'R3.3-tan-rad-45',\\n    run: async (h) => {\\n      await h.click('切换到弧度模式');\\n      await h.clickMany(['tan', '4', '5', ')', '=']);\\n      const s = await h.state();\\n      h.note('rad tan(45)', s);\\n      assertApprox(s.current.trim(), Math.tan(45));\\n    },\\n  },\\n\\n  // ================= R5.1 负数与一元负号 =================\\n  {\\n    name: 'R5.1-leading-minus-5',\\n    run: async (h) => {\\n      await h.click('-');\\n      const sMinus = await h.state();\\n      h.note('after leading minus', sMinus);\\n      await h.click('5');\\n      const sFive = await h.state();\\n      h.note('after digit 5', sFive);\\n      await h.click('=');\\n      const sRes = await h.state();\\n      h.note('result of -5', sRes);\\n      assertApprox(sRes.current.trim(), -5);\\n    },\\n  },\\n  {\\n    name: 'R5.1-ten-minus-negative-three',\\n    run: async (h) => {\\n      await h.clickMany(['1', '0', '-', '(', '-', '3', ')', '=']);\\n      const s = await h.state();\\n      h.note('10 - (-3)', s);\\n      assertApprox(s.current.trim(), 13);\\n    },\\n  },\\n  {\\n    name: 'R5.1-eight-minus-minus-three',\\n    run: async (h) => {\\n      await h.clickMany(['8', '-', '-', '3', '=']);\\n      const s = await h.state();\\n      h.note('8 - -3', s);\\n      assertApprox(s.current.trim(), 11);\\n    },\\n  },\\n  {\\n    name: 'R5.1-negative-in-parens',\\n    run: async (h) => {\\n      await h.clickMany(['(', '-', '5', ')', '=']);\\n      const s = await h.state();\\n      h.note('(-5)', s);\\n      assertApprox(s.current.trim(), -5);\\n    },\\n  },\\n\\n  // ================= R5.2 负号与幂/函数组合 =================\\n  {\\n    name: 'R5.2-power-negative-exponent',\\n    run: async (h) => {\\n      await h.clickMany(['2', 'x^y', '-', '3', '=']);\\n      const s = await h.state();\\n      h.note('2^-3', s);\\n      assertApprox(s.current.trim(), 0.125);\\n    },\\n  },\\n  {\\n    name: 'R5.2-negative-base-power',\\n    run: async (h) => {\\n      await h.clickMany(['(', '-', '2', ')', 'x^y', '3', '=']);\\n      const s = await h.state();\\n      h.note('(-2)^3', s);\\n      assertApprox(s.current.trim(), -8);\\n    },\\n  },\\n  {\\n    name: 'R5.2-leading-minus-power-5-squared',\\n    run: async (h) => {\\n      await h.clickMany(['-', '5', 'x^y', '2', '=']);\\n      const s = await h.state();\\n      h.note('-5^2', s);\\n      assertApprox(s.current.trim(), -25);\\n    },\\n  },\\n  {\\n    name: 'R5.2-sin-negative-30-deg',\\n    run: async (h) => {\\n      await h.clickMany(['sin', '-', '3', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('sin(-30) deg', s);\\n      assertApprox(s.current.trim(), -0.5);\\n    },\\n  },\\n\\n  // ================= R6.1 复合/嵌套参数 =================\\n  {\\n    name: 'R6.1-sqrt-of-sqrt-16',\\n    run: async (h) => {\\n      await h.clickMany(['√', '√', '1', '6', ')', ')', '=']);\\n      const s = await h.state();\\n      h.note('sqrt(sqrt(16))', s);\\n      assertApprox(s.current.trim(), 2);\\n    },\\n  },\\n  {\\n    name: 'R6.1-sqrt-of-compound-paren',\\n    run: async (h) => {\\n      await h.clickMany(['√', '(', '2', '+', '2', ')', '×', '3', ')', '=']);\\n      const s = await h.state();\\n      h.note('sqrt((2+2)*3)', s);\\n      assertApprox(s.current.trim(), Math.sqrt(12));\\n    },\\n  },\\n  {\\n    name: 'R6.1-sin-30-plus-cos-60',\\n    run: async (h) => {\\n      await h.clickMany(['sin', '3', '0', '+', 'cos', '6', '0', ')', ')', '=']);\\n      const s = await h.state();\\n      h.note('sin(30+cos(60)) deg', s);\\n      const expected = Math.sin((30 + Math.cos((60 * Math.PI) / 180)) * Math.PI / 180);\\n      assertApprox(s.current.trim(), expected);\\n    },\\n  },\\n  {\\n    name: 'R6.1-sqrt-abs-negative-16',\\n    run: async (h) => {\\n      await h.clickMany(['√', '|x|', '-', '1', '6', ')', ')', '=']);\\n      const s = await h.state();\\n      h.note('sqrt(abs(-16))', s);\\n      assertApprox(s.current.trim(), 4);\\n    },\\n  },\\n\\n  // ================= R7.1 阶乘为后缀一元运算 =================\\n  {\\n    name: 'R7.1-factorial-postfix-5',\\n    run: async (h) => {\\n      await h.click('5');\\n      await h.click('n!');\\n      const s1 = await h.state();\\n      h.note('after 5 then n!', s1);\\n      await h.click('=');\\n      const s2 = await h.state();\\n      h.note('result of 5!', s2);\\n      assertApprox(s2.current.trim(), 120);\\n    },\\n  },\\n  {\\n    name: 'R7.1-factorial-postfix-0',\\n    run: async (h) => {\\n      await h.click('0');\\n      await h.click('n!');\\n      const s1 = await h.state();\\n      h.note('after 0 then n!', s1);\\n      await h.click('=');\\n      const s2 = await h.state();\\n      h.note('result of 0!', s2);\\n      assertApprox(s2.current.trim(), 1);\\n    },\\n  },\\n\\n  // ================= R7.2 阶乘定义域 =================\\n  {\\n    name: 'R7.2-factorial-noninteger-2.5',\\n    run: async (h) => {\\n      await h.clickMany(['n!', '2', '.', '5', ')']);\\n      const s0 = await h.state();\\n      h.note('expression', s0);\\n      await h.click('=');\\n      const s = await h.state();\\n      h.note('factorial(2.5)', s);\\n      assertErrorState(s, 'factorial(2.5)');\\n    },\\n  },\\n  {\\n    name: 'R7.2-factorial-negative-3',\\n    run: async (h) => {\\n      await h.clickMany(['n!', '-', '3', ')']);\\n      const s0 = await h.state();\\n      h.note('expression', s0);\\n      await h.click('=');\\n      const s = await h.state();\\n      h.note('factorial(-3)', s);\\n      assertErrorState(s, 'factorial(-3)');\\n    },\\n  },\\n\\n  // ================= R7.3 阶乘溢出 =================\\n  {\\n    name: 'R7.3-factorial-overflow-171',\\n    run: async (h) => {\\n      await h.clickMany(['n!', '1', '7', '1', ')']);\\n      const s0 = await h.state();\\n      h.note('expression', s0);\\n      await h.click('=');\\n      const s = await h.state();\\n      h.note('factorial(171)', s);\\n      assertErrorState(s, 'factorial(171)');\\n    },\\n  },\\n  {\\n    name: 'R7.3-factorial-170-finite',\\n    run: async (h) => {\\n      await h.clickMany(['n!', '1', '7', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('factorial(170)', s);\\n      assert.ok(\\n        /e\\\\+?306$/.test(s.current.trim()),\\n        `170! 应以科学计数法显示为有限值，实际 \\\"${s.current}\\\"`\\n      );\\n      assertApprox(s.current.trim(), 7.257415615307994e306, 1e-4);\\n    },\\n  },\\n];\\n\", \"summary\": \"围绕 R3.1/R3.2/R3.3、R5.1/R5.2、R6.1、R7.1/R7.2/R7.3 生成 40 个界面级用例：覆盖 sin/cos/tan/log/ln/√/|x|/n! 的角度与弧度求值、函数按钮交互与模式指示切换、负数与一元负号（开头/运算符后/左括号后）、负号与幂和函数的组合、嵌套函数与复合括号参数、阶乘的输入方式/定义域/溢出。共发现 4 类缺陷：表达式开头的一元负号被静默丢弃（-5 得 5、-5^2 得 25）；函数参数被正则截断导致所有嵌套函数/嵌套括号参数报“错误”；n! 实现为前缀 factorial( 而非后缀一元运算（5 n! = 报错）；阶乘对非整数输入返回数值（2.5! 得 2）而非错误提示。负数阶乘与 171! 溢出处理符合要求。\", \"defects\": [{\"title\": \"表达式开头按 - 时一元负号被静默丢弃（-5 得到 5，-5^2 得到 25）\", \"requirement\": \"R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 - 应得到负号，例如 -5、10 - (-3)；负号不得被静默丢弃。（同源行为亦影响 R5.2 负号与幂运算的组合）\", \"steps\": \"用例 R5.1-leading-minus-5：初始状态点击 '-'，读取状态；再点击 '5'，读取状态；点击 '='。用例 R5.2-leading-minus-power-5-squared：初始状态点击 '-'、'5'、'x^y'、'2'、'='。\", \"expected\": \"-5 应作为负号参与表达式（current 显示负号，按 = 结果为 -5）；-5^2 按常规约定为 -(5^2) = -25。\", \"actual\": \"点击 '-' 后 current 仍为 '0'（仅 history 临时出现 '0 - '），随后按 '5' 时把 '0' 直接替换为 '5'，按 '=' 显示 5；第二例按 '=' 显示 25。负号完全丢失。\", \"evidence\": [\"R5.1-leading-minus-5\", \"R5.2-leading-minus-power-5-squared\"]}, {\"title\": \"函数参数中的嵌套函数/嵌套括号被截断，复合参数一律显示“错误”\", \"requirement\": \"R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 √(√16)、√((2+2)×3)、sin(30+cos(60))\", \"steps\": \"分别通过按钮输入：'√' '√' '1' '6' ')' ')' '='；'√' '(' '2' '+' '2' ')' '×' '3' ')' '='；'sin' '3' '0' '+' 'cos' '6' '0' ')' ')' '='；'√' '|x|' '-' '1' '6' ')' ')' '='。\", \"expected\": \"√(√16) = 2；√((2+2)×3) ≈ 3.4641016151；sin(30+cos(60))（角度模式）≈ 0.5075383629；√(|-16|) = 4。\", \"actual\": \"四个用例按 = 后 current 均为“错误”。原因可由界面行为观察：函数的参数正则 /func\\\\(([^)]+)\\\\)/ 在参数内部的第一个右括号处截断（如 'sqrt(sqrt(16)'、'sin(30 + cos(60)'），剩余右括号导致表达式语法不合法而报错。\", \"evidence\": [\"R6.1-sqrt-of-sqrt-16\", \"R6.1-sqrt-of-compound-paren\", \"R6.1-sin-30-plus-cos-60\", \"R6.1-sqrt-abs-negative-16\"]}, {\"title\": \"n! 按钮实现为前缀 factorial( 而非后缀一元运算，5 后按 n! 无法得到 120\", \"requirement\": \"R7.1 n! 是后缀一元运算：先输入一个操作数，再按 n!，应得到该操作数的阶乘；0! = 1。（R3.2 指明阶乘按钮交互见 R7）\", \"steps\": \"用例 R7.1-factorial-postfix-5：点击 '5' → 点击 'n!' → 读取状态 → 点击 '='。用例 R7.1-factorial-postfix-0：点击 '0' → 点击 'n!' → 点击 '='。\", \"expected\": \"按 n! 后即对 5 求阶乘并（按 = 后）显示 120；0 后按 n! 显示 1。\", \"actual\": \"点击 n! 后 current 变为 '5factorial('（0 时为 '0factorial('），即把阶乘当作前缀函数插入；按 = 显示“错误”。只有当用户改用“先按 n! 再输入操作数并补右括号”的前缀顺序（如 factorial(5)）才能得到 120（用例 R3.1-factorial-prefix-5 通过），与 R7.1 规定的后缀交互不符。\", \"evidence\": [\"R7.1-factorial-postfix-5\", \"R7.1-factorial-postfix-0\"]}, {\"title\": \"阶乘对非整数输入返回任意数值而非错误提示（2.5! 显示 2）\", \"requirement\": \"R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值\", \"steps\": \"用例 R7.2-factorial-noninteger-2.5：点击 'n!'、'2'、'.'、'5'、')'（current 为 'factorial(2.5)'），点击 '='，读取状态。\", \"expected\": \"对非整数 2.5 求阶乘应显示错误提示，不返回数值。\", \"actual\": \"按 = 后 current 显示 '2'（实现用 for (i = 2; i <= n; i++) 循环，n=2.5 时乘到 2 即停止，等价于 floor(2.5)!），未给出任何错误提示。负数阶乘（factorial(-3)，用例 R7.2-factorial-negative-3）则正确报“错误”。\", \"evidence\": [\"R7.2-factorial-noninteger-2.5\"]}]}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 6846,
+        "completion_tokens": 29541,
+        "total_tokens": 36387
+      },
+      "latency_ms": 95891,
+      "finish_reason": "tool_calls",
+      "model": "deepseek-flash"
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是 CalcTestAgent 的单轮基线：只能进行一次模型调用，一次性根据需求与源码生成完整测试脚本和缺陷报告，无法执行测试、无法修改测试、也看不到运行结果。\n后续实验会执行你的测试脚本，并用运行结果核验你的缺陷报告，因此：\n- 只报告任务范围内有需求依据的缺陷，不要编造；\n- 证据用例名必须与你自己生成的测试中的 `name` 完全一致；\n- 宁缺毋滥，但请尽量覆盖范围内的需求。\n\n【测试文件格式与运行器】\nwrite_tests 的参数 code 是一个 CommonJS 文件，必须 `module.exports` 一个数组；每个元素为 `{name, run}`：\n\nconst assert = require('node:assert/strict');\nmodule.exports = [\n  {\n    name: '唯一用例名',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '5');\n    },\n  },\n];\n\n运行器为每个用例打开一个全新的 Chrome 页面。run 正常返回记为 PASS；抛出异常记为 FAIL。\n可用辅助对象 h（测试内只能通过以下界面级操作验证）：\n- h.click(label)：按按钮的精确可见文本点击；h.clickMany([...]) 依次点击。可点击 `AC`、`CE`、`⌫`、`n!`、`|x|`、`x^y` 等全部按钮。\n- h.state()：返回 `{current, history, mode}`，分别是 #current、#history、#modeIndicator 的可见文本。\n- h.pressKey(key)：按一次键盘。命名键用 `'Enter'`、`'Backspace'`、`'Delete'`、`'Escape'`、`'Space'` 等；可打印字符直接写字符，如 `'^'`、`'!'`、`'('`。\n- h.typeKeys(text)：依次输入一串字符，例如 `'sin'` 会依次按下 s、i、n。\n- h.wait(ms)：等待毫秒。\n- h.rect(selector)：返回元素的 `{x, y, width, height}` 几何框；h.buttonLabels() 返回当前全部按钮文本。\n- h.note(name, value)：记录观察值。无论用例通过或失败，记录都会随结果返回，作为缺陷证据。\n- h.page：Playwright Page，仅可用于只读 DOM 检查。\n限制：最多 40 个用例；单用例超时 20 秒；测试文件只可 require Node 内置模块；不要调用计算器内部函数、不要修改页面内部状态来绕过界面输入。测试文件不可读取或修改 calculator 源码来影响被测行为。\n\n请调用 submit 工具提交结果：`tests_code` 为完整测试文件源码字符串，`defects` 为缺陷数组（每项含 title, requirement, steps, expected, actual, evidence），`summary` 为简短总结。只报告本次任务 scope 内的条款。\n"
+    },
+    {
+      "role": "user",
+      "content": "本次测试任务：T2 — 科学函数、负数与复合参数\n目标：验证科学函数、角度/弧度模式、负数与一元负号、复合参数及阶乘是否符合 R3、R5、R6、R7。\n本次范围（只报告这些条款下的缺陷）：R3.1, R3.2, R3.3, R5.1, R5.2, R6.1, R7.1, R7.2, R7.3\n重点提示：覆盖三角、对数、开方、绝对值、阶乘在角度/弧度模式下的正常与边界输入；覆盖负数、一元负号、嵌套函数与复合括号；检查阶乘按钮的输入顺序、定义域与溢出处理。\n\n请开始工作。记住先读 REQUIREMENTS.md，最终用 finish 提交报告。\n\n下面是目标项目的完整文件内容（需求与实现）：\n\n===== REQUIREMENTS.md =====\n# 科学计算器预期功能与测试口径（需求基线 v1.0）\n\n本文件是本次测试任务所依据的规格说明，只描述**预期行为**，不描述实现方式，也不包含缺陷清单。测试应通过用户可见的界面完成：点击按钮、按下键盘按键、读取显示区/历史区文字与只读的页面布局几何信息。源码可以阅读以提出假设，但结论必须由界面操作的实际结果支持。\n\n## R1 输入与显示\n\n- R1.1 支持输入数字 0–9、小数点、常数 π 与 e、左右括号；`current` 区显示当前输入或计算结果，`history` 区显示上一次按 `=` 时的表达式。\n- R1.2 初始状态显示 0，没有待处理运算。\n\n## R2 基本运算与连续运算\n\n- R2.1 加、减、乘、除、幂运算按常规数学优先级与结合性求值；括号可以改变优先级。\n- R2.2 支持连续运算：按 `=` 得到结果后，直接按运算符并输入新的操作数，应以上一次结果为左操作数继续计算，不得把新操作数与旧结果拼接成一个新的数字。\n- R2.3 括号可以改变运算优先级，并应正确配对；嵌套括号按通常规则求值。\n- R2.4 已经得到结果后再次按 `=`，应保持该结果，不得报错或把结果改写成错误值（包括科学计数法显示的结果）。\n\n## R3 科学函数与角度模式\n\n- R3.1 支持 sin、cos、tan、log（以 10 为底）、ln（自然对数）、√、|x|、x!；sin/cos/tan 采用当前角度或弧度模式计算。\n- R3.2 函数按钮按下后界面出现函数名与左括号，用户输入参数并补右括号，再按 `=` 得到结果（阶乘按钮的交互见 R7）。\n- R3.3 角度/弧度切换按钮应更新模式指示，并影响此后三角函数的求值。\n\n## R4 隐式乘法\n\n- R4.1 相邻的两个操作数（数字、π/e、函数调用或带括号的表达式）之间省略乘号时，按乘法处理。例如 `2π`、`2(3+1)`、`2sin(30)`、`5√9` 都应作为乘法表达式求值（三角函数按当前角度模式）。\n\n## R5 负数与一元负号\n\n- R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 `-` 应得到负号，例如 `-5`、`10 - (-3)`；负号不得被静默丢弃。\n- R5.2 负号与幂运算、函数的组合遵循常规数学约定。\n\n## R6 复合函数参数\n\n- R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 `√(√16)`、`√((2+2)×3)`、`sin(30+cos(60))`。\n\n## R7 阶乘\n\n- R7.1 `n!` 是后缀一元运算：先输入一个操作数，再按 `n!`，应得到该操作数的阶乘；`0! = 1`。\n- R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值。\n- R7.3 结果超出可表示范围时应给出错误提示，不得显示 Infinity/NaN 或任意数值。\n\n## R8 清除与删除\n\n- R8.1 `AC` 清除全部输入、历史与待处理运算，回到初始状态。\n- R8.2 `CE` 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算。\n- R8.3 退格键/删除按钮删除当前输入的最后一个字符；输入为空或只剩一个字符时回到 0 或按常规安全处理。\n\n## R9 错误处理与错误态恢复\n\n- R9.1 除数为零、负数开平方、对非正数取对数、阶乘定义域错误、括号不匹配、空表达式或语法非法时，应显示错误，而不是错误结果或崩溃。\n- R9.2 错误提示应能区分常见错误原因（例如除零与定义域错误），不应所有错误都只有同一种含糊提示。\n- R9.3 出现错误后，用户下一次输入应能开始新的合法计算；“错误”不能被当作操作数参与后续运算，历史区不得出现“错误2”“错误 *”这类非法文本。\n- R9.4 错误提示应保持到用户下一次按键，不应在用户未操作时自动清空。\n\n## R10 键盘操作\n\n- R10.1 键盘应能完成界面上所有按钮的等价操作，包括数字、小数点、四则运算、幂、括号、常数 π/e、全部科学函数、清除/退格与等号/回车；按键行为应与点击对应按钮一致。至少应支持以下映射：`^` 输入幂，`s`/`c`/`t` 输入 sin/cos/tan，`l`/`n`/`r`/`f`/`a` 分别输入 log/ln/√/n!/|x|，`p` 输入 π，`E` 输入 e，`Enter` 或 `=` 求值，`Backspace` 退格，`Escape` 清空，`Delete` 清除当前输入；模式切换也应有键盘入口。上述映射应可通过界面提示或帮助文档获知。\n\n## R11 显示区布局\n\n- R11.1 显示区应保持固定高度（或不超过固定的最大高度）；输入长数字、长表达式或产生长历史记录时，内容应通过缩小字号、截断、滚动或换行等方式展示，不得使显示区向下扩张并推动按钮区。\n\n## 测试边界\n\n- 不评价配色、字体美观、动画、无障碍语义、跨浏览器兼容性和移动端适配。\n- 不要求计算器支持复数、矩阵、单位换算、历史记录列表等功能。\n- 只通过界面操作验证；`page.evaluate` 中只允许读取 DOM 文本、属性与几何信息，不得调用计算器内部函数、改写内部状态或注入表达式字符串来绕过按钮/键盘输入。\n\n\n===== calculator/index.html =====\n<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>科学计算器</title>\n    <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n    <div class=\"calculator\">\n        <div class=\"display\">\n            <div class=\"history\" id=\"history\"></div>\n            <div class=\"current\" id=\"current\">0</div>\n        </div>\n        \n        <div class=\"buttons\">\n            <!-- 清除和删除功能 -->\n            <button class=\"btn btn-function\" onclick=\"clearAll()\">AC</button>\n            <button class=\"btn btn-function\" onclick=\"clearEntry()\">CE</button>\n            <button class=\"btn btn-function\" onclick=\"deleteLast()\">⌫</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('/')\">÷</button>\n            \n            <!-- 科学函数 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('sin')\">sin</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('cos')\">cos</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('tan')\">tan</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('*')\">×</button>\n            \n            <!-- 科学函数和数字 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('log')\">log</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('ln')\">ln</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('sqrt')\">√</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('-')\">-</button>\n            \n            <!-- 数字和运算符 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputOperator('^')\">x^y</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('7')\">7</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('8')\">8</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('9')\">9</button>\n            \n            <button class=\"btn btn-scientific\" onclick=\"inputConstant('π')\">π</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('4')\">4</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('5')\">5</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('6')\">6</button>\n            \n            <button class=\"btn btn-scientific\" onclick=\"inputConstant('e')\">e</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('1')\">1</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('2')\">2</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('3')\">3</button>\n            \n            <button class=\"btn btn-function\" onclick=\"inputOperator('(')\">(</button>\n            <button class=\"btn btn-function\" onclick=\"inputOperator(')')\">)</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('0')\">0</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('.')\">.</button>\n            \n            <!-- 加法和等号 -->\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('+')\">+</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('factorial')\">n!</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('abs')\">|x|</button>\n            <button class=\"btn btn-equals\" onclick=\"calculate()\">=</button>\n        </div>\n        \n        <!-- 模式切换按钮 -->\n        <div class=\"mode-toggle\">\n            <button class=\"btn btn-mode\" onclick=\"toggleMode()\">切换到弧度模式</button>\n            <span class=\"mode-indicator\" id=\"modeIndicator\">角度模式</span>\n        </div>\n    </div>\n    \n    <script src=\"script.js\"></script>\n</body>\n</html>\n\n\n===== calculator/script.js =====\nclass Calculator {\n    constructor() {\n        this.current = '0';\n        this.history = '';\n        this.isNewCalculation = true;\n        this.angleMode = 'deg'; // 'deg' for degrees, 'rad' for radians\n        this.updateDisplay();\n    }\n\n    // 更新显示\n    updateDisplay() {\n        document.getElementById('current').textContent = this.current;\n        document.getElementById('history').textContent = this.history;\n    }\n\n    // 输入数字\n    inputNumber(num) {\n        if (this.isNewCalculation) {\n            this.current = num;\n            this.isNewCalculation = false;\n        } else {\n            if (this.current === '0' && num !== '.') {\n                this.current = num;\n            } else {\n                this.current += num;\n            }\n        }\n        this.updateDisplay();\n    }\n\n    // 输入运算符\n    inputOperator(operator) {\n        if (this.isNewCalculation && operator !== '(' && operator !== ')') {\n            this.history = this.current + ' ' + operator + ' ';\n        } else {\n            if (operator === '(') {\n                if (this.current === '0' || this.isNewCalculation) {\n                    this.current = '(';\n                } else {\n                    this.current += '(';\n                }\n            } else if (operator === ')') {\n                this.current += ')';\n            } else {\n                this.current += ' ' + operator + ' ';\n            }\n        }\n        this.isNewCalculation = false;\n        this.updateDisplay();\n    }\n\n    // 输入函数\n    inputFunction(func) {\n        if (this.isNewCalculation) {\n            this.current = func + '(';\n        } else {\n            this.current += func + '(';\n        }\n        this.isNewCalculation = false;\n        this.updateDisplay();\n    }\n\n    // 输入常数\n    inputConstant(constant) {\n        if (this.isNewCalculation) {\n            this.current = constant;\n            this.isNewCalculation = false;\n        } else {\n            if (this.current === '0') {\n                this.current = constant;\n            } else {\n                this.current += constant;\n            }\n        }\n        this.updateDisplay();\n    }\n\n    // 清除所有\n    clearAll() {\n        this.current = '0';\n        this.history = '';\n        this.isNewCalculation = true;\n        this.updateDisplay();\n    }\n\n    // 清除当前输入\n    clearEntry() {\n        this.current = '0';\n        this.updateDisplay();\n    }\n\n    // 删除最后一个字符\n    deleteLast() {\n        if (this.current.length > 1) {\n            this.current = this.current.slice(0, -1);\n        } else {\n            this.current = '0';\n        }\n        this.updateDisplay();\n    }\n\n    // 角度转弧度\n    toRadians(degrees) {\n        return degrees * Math.PI / 180;\n    }\n\n    // 弧度转角度\n    toDegrees(radians) {\n        return radians * 180 / Math.PI;\n    }\n\n    // 阶乘函数\n    factorial(n) {\n        if (n < 0) return NaN;\n        if (n === 0 || n === 1) return 1;\n        let result = 1;\n        for (let i = 2; i <= n; i++) {\n            result *= i;\n        }\n        return result;\n    }\n\n    // 处理数学函数\n    evaluateFunction(expression) {\n        // 替换常数\n        expression = expression.replace(/π/g, Math.PI.toString());\n        expression = expression.replace(/e/g, Math.E.toString());\n\n        // 处理三角函数\n        expression = expression.replace(/sin\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.sin(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        expression = expression.replace(/cos\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.cos(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        expression = expression.replace(/tan\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.tan(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        // 处理对数函数\n        expression = expression.replace(/log\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.log10(val);\n        });\n\n        expression = expression.replace(/ln\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.log(val);\n        });\n\n        // 处理平方根\n        expression = expression.replace(/sqrt\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.sqrt(val);\n        });\n\n        // 处理阶乘\n        expression = expression.replace(/factorial\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return this.factorial(val);\n        });\n\n        // 处理绝对值\n        expression = expression.replace(/abs\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.abs(val);\n        });\n\n        // 处理幂运算\n        expression = expression.replace(/\\^/g, '**');\n\n        return expression;\n    }\n\n    // 计算表达式\n    evaluateExpression(expr) {\n        try {\n            // 处理函数\n            expr = this.evaluateFunction(expr);\n            \n            // 安全的eval替代方案\n            return Function('\"use strict\"; return (' + expr + ')')();\n        } catch (error) {\n            throw new Error('计算错误');\n        }\n    }\n\n    // 执行计算\n    calculate() {\n        try {\n            this.history = this.current;\n            let expression = this.current;\n\n            // 替换显示符号为JavaScript运算符\n            expression = expression.replace(/×/g, '*');\n            expression = expression.replace(/÷/g, '/');\n\n            const result = this.evaluateExpression(expression);\n            \n            if (isNaN(result) || !isFinite(result)) {\n                throw new Error('计算错误');\n            }\n\n            this.current = this.formatResult(result);\n            this.isNewCalculation = true;\n            this.updateDisplay();\n        } catch (error) {\n            this.current = '错误';\n            this.isNewCalculation = true;\n            this.updateDisplay();\n            setTimeout(() => {\n                this.clearAll();\n            }, 2000);\n        }\n    }\n\n    // 格式化结果\n    formatResult(result) {\n        // 处理非常大或非常小的数字\n        if (Math.abs(result) > 1e15 || (Math.abs(result) < 1e-10 && result !== 0)) {\n            return result.toExponential(6);\n        }\n        \n        // 保留适当的小数位数\n        const str = result.toString();\n        if (str.includes('.')) {\n            const decimalPlaces = str.split('.')[1].length;\n            if (decimalPlaces > 10) {\n                return parseFloat(result.toFixed(10)).toString();\n            }\n        }\n        \n        return str;\n    }\n\n    // 切换角度/弧度模式\n    toggleMode() {\n        this.angleMode = this.angleMode === 'deg' ? 'rad' : 'deg';\n        const button = document.querySelector('.btn-mode');\n        const indicator = document.getElementById('modeIndicator');\n        \n        if (this.angleMode === 'rad') {\n            button.textContent = '切换到角度模式';\n            indicator.textContent = '弧度模式';\n        } else {\n            button.textContent = '切换到弧度模式';\n            indicator.textContent = '角度模式';\n        }\n    }\n}\n\n// 创建计算器实例\nconst calculator = new Calculator();\n\n// 全局函数供HTML调用\nfunction inputNumber(num) {\n    calculator.inputNumber(num);\n}\n\nfunction inputOperator(operator) {\n    calculator.inputOperator(operator);\n}\n\nfunction inputFunction(func) {\n    calculator.inputFunction(func);\n}\n\nfunction inputConstant(constant) {\n    calculator.inputConstant(constant);\n}\n\nfunction clearAll() {\n    calculator.clearAll();\n}\n\nfunction clearEntry() {\n    calculator.clearEntry();\n}\n\nfunction deleteLast() {\n    calculator.deleteLast();\n}\n\nfunction calculate() {\n    calculator.calculate();\n}\n\nfunction toggleMode() {\n    calculator.toggleMode();\n}\n\n// 键盘支持\ndocument.addEventListener('keydown', function(event) {\n    const key = event.key;\n    \n    // 数字键\n    if (/[0-9]/.test(key)) {\n        inputNumber(key);\n    }\n    // 运算符\n    else if (key === '+') {\n        inputOperator('+');\n    }\n    else if (key === '-') {\n        inputOperator('-');\n    }\n    else if (key === '*') {\n        inputOperator('*');\n    }\n    else if (key === '/') {\n        event.preventDefault(); // 防止浏览器搜索\n        inputOperator('/');\n    }\n    // 小数点\n    else if (key === '.') {\n        inputNumber('.');\n    }\n    // 括号\n    else if (key === '(') {\n        inputOperator('(');\n    }\n    else if (key === ')') {\n        inputOperator(')');\n    }\n    // 等号和回车\n    else if (key === '=' || key === 'Enter') {\n        event.preventDefault();\n        calculate();\n    }\n    // 退格键\n    else if (key === 'Backspace') {\n        deleteLast();\n    }\n    // 清除键\n    else if (key === 'Escape') {\n        clearAll();\n    }\n    // Delete键\n    else if (key === 'Delete') {\n        clearEntry();\n    }\n});\n\n// 防止右键菜单\ndocument.addEventListener('contextmenu', function(event) {\n    event.preventDefault();\n});\n\n\n===== calculator/style.css =====\n* {\n    margin: 0;\n    padding: 0;\n    box-sizing: border-box;\n}\n\nbody {\n    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;\n    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n    min-height: 100vh;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    padding: 20px;\n}\n\n.calculator {\n    background: rgba(255, 255, 255, 0.95);\n    border-radius: 20px;\n    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);\n    padding: 25px;\n    backdrop-filter: blur(10px);\n    max-width: 400px;\n    width: 100%;\n}\n\n.display {\n    background: #2c3e50;\n    border-radius: 15px;\n    padding: 20px;\n    margin-bottom: 20px;\n    color: white;\n    text-align: right;\n    min-height: 80px;\n    display: flex;\n    flex-direction: column;\n    justify-content: center;\n}\n\n.history {\n    font-size: 14px;\n    color: #bdc3c7;\n    min-height: 20px;\n    word-wrap: break-word;\n    overflow-wrap: break-word;\n}\n\n.current {\n    font-size: 28px;\n    font-weight: bold;\n    margin-top: 5px;\n    word-wrap: break-word;\n    overflow-wrap: break-word;\n}\n\n.buttons {\n    display: grid;\n    grid-template-columns: repeat(4, 1fr);\n    gap: 12px;\n    margin-bottom: 15px;\n}\n\n.btn {\n    border: none;\n    border-radius: 12px;\n    padding: 18px;\n    font-size: 16px;\n    font-weight: 600;\n    cursor: pointer;\n    transition: all 0.2s ease;\n    background: #ecf0f1;\n    color: #2c3e50;\n    min-height: 60px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.btn:hover {\n    transform: translateY(-2px);\n    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);\n}\n\n.btn:active {\n    transform: translateY(0);\n    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);\n}\n\n.btn-number {\n    background: #3498db;\n    color: white;\n}\n\n.btn-number:hover {\n    background: #2980b9;\n}\n\n.btn-operator {\n    background: #e74c3c;\n    color: white;\n}\n\n.btn-operator:hover {\n    background: #c0392b;\n}\n\n.btn-function {\n    background: #95a5a6;\n    color: white;\n}\n\n.btn-function:hover {\n    background: #7f8c8d;\n}\n\n.btn-scientific {\n    background: #9b59b6;\n    color: white;\n    font-size: 14px;\n}\n\n.btn-scientific:hover {\n    background: #8e44ad;\n}\n\n.btn-equals {\n    background: #27ae60;\n    color: white;\n    grid-row: span 1;\n}\n\n.btn-equals:hover {\n    background: #229954;\n}\n\n.mode-toggle {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    margin-top: 15px;\n    padding: 10px 0;\n}\n\n.btn-mode {\n    background: #f39c12;\n    color: white;\n    padding: 10px 15px;\n    border-radius: 8px;\n    font-size: 14px;\n}\n\n.btn-mode:hover {\n    background: #e67e22;\n}\n\n.mode-indicator {\n    font-size: 14px;\n    color: #2c3e50;\n    font-weight: 600;\n}\n\n/* 响应式设计 */\n@media (max-width: 480px) {\n    .calculator {\n        padding: 15px;\n        margin: 10px;\n    }\n    \n    .btn {\n        padding: 15px;\n        font-size: 14px;\n        min-height: 50px;\n    }\n    \n    .current {\n        font-size: 24px;\n    }\n    \n    .buttons {\n        gap: 8px;\n    }\n}\n\n/* 错误状态 */\n.error {\n    color: #e74c3c !important;\n}\n\n/* 动画效果 */\n@keyframes pulse {\n    0% { transform: scale(1); }\n    50% { transform: scale(1.05); }\n    100% { transform: scale(1); }\n}\n\n.btn-equals:active {\n    animation: pulse 0.3s ease;\n}\n"
+    }
+  ]
+}

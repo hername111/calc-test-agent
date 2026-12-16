@@ -1,0 +1,170 @@
+[
+  {
+    "condition": "agent",
+    "task": "T1",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 189.4s"
+  },
+  {
+    "condition": "agent",
+    "task": "T1",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 190.8s"
+  },
+  {
+    "condition": "agent",
+    "task": "T1",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 218.9s"
+  },
+  {
+    "condition": "agent",
+    "task": "T2",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 185.5s"
+  },
+  {
+    "condition": "agent",
+    "task": "T2",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 198.6s"
+  },
+  {
+    "condition": "agent",
+    "task": "T2",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 182.9s"
+  },
+  {
+    "condition": "agent",
+    "task": "T3",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 137.8s"
+  },
+  {
+    "condition": "agent",
+    "task": "T3",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 156.9s"
+  },
+  {
+    "condition": "agent",
+    "task": "T3",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 166.1s"
+  },
+  {
+    "condition": "agent",
+    "task": "T4",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 117.9s"
+  },
+  {
+    "condition": "agent",
+    "task": "T4",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 98.9s"
+  },
+  {
+    "condition": "agent",
+    "task": "T4",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 109.8s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T1",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 117.9s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T1",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 105.6s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T1",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 149.4s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T2",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 149.3s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T2",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 154.7s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T2",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 143.6s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T3",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 139.8s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T3",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 137.8s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T3",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 123.8s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T4",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 90.0s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T4",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 129.4s"
+  },
+  {
+    "condition": "oneshot",
+    "task": "T4",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 98.5s"
+  }
+]

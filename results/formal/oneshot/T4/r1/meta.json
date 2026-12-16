@@ -1,0 +1,17 @@
+{
+  "condition": "oneshot",
+  "repeat": 1,
+  "task_id": "T4",
+  "model": "deepseek-flash",
+  "status": "finished",
+  "finish_success": true,
+  "llm_call_count": 1,
+  "run_tests_count": 1,
+  "usage": {
+    "prompt_tokens": 6796,
+    "completion_tokens": 25321,
+    "total_tokens": 32117
+  },
+  "duration_ms": 129168,
+  "defect_count": 9
+}

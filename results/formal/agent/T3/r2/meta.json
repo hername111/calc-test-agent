@@ -1,0 +1,17 @@
+{
+  "condition": "agent",
+  "repeat": 2,
+  "task_id": "T3",
+  "model": "deepseek-flash",
+  "status": "finished",
+  "finish_success": true,
+  "llm_call_count": 7,
+  "run_tests_count": 2,
+  "usage": {
+    "prompt_tokens": 140604,
+    "completion_tokens": 22697,
+    "total_tokens": 163301
+  },
+  "duration_ms": 156656,
+  "defect_count": 4
+}

@@ -1,0 +1,806 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-16T11:11:47.206Z",
+    "finishedAt": "2026-12-16T11:12:05.955Z",
+    "source": {
+      "dir": "<REPO>\\target\\calculator",
+      "script": "<REPO>\\target\\calculator\\script.js",
+      "index": "<REPO>\\target\\calculator\\index.html",
+      "scriptSha256": "a87f1ca7db75a34038d8a3d189aa4da70a92db31d17117b2f9969003b294bfe4",
+      "indexSha256": "468bf4285bb0011f9c40ad66e7f4ae139339501225d7157242034e3a54ab01ec"
+    },
+    "engine": "chrome-cdp",
+    "browser": {
+      "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "version": "Chrome/158.0.8127.108",
+      "protocol": "CDP (headless=new)"
+    },
+    "node": "v26.14.0"
+  },
+  "defect": {
+    "id": "ADD-02",
+    "category": "功能",
+    "title": "【补充】非整数阶乘被静默截断为整数阶乘（未报错、未用 Γ 函数）",
+    "reportClaim": "（8 条缺陷之外的补充实测）",
+    "measure": false,
+    "cases": [
+      {
+        "name": "n! → 1 → . → 5 → ) → =（factorial(1.5)）",
+        "role": "defect",
+        "steps": [
+          "factorial",
+          "1",
+          ".",
+          "5",
+          ")",
+          "="
+        ],
+        "expected": "非整数阶乘应报错或按 Γ(2.5)=1.329340388 计算，不应返回 1",
+        "trials": [
+          {
+            "trial": 1,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "1",
+              "history": "factorial(1.5)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:1",
+                "token": "1",
+                "snapshot": {
+                  "current": "factorial(1",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:.",
+                "token": ".",
+                "snapshot": {
+                  "current": "factorial(1.",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:5",
+                "token": "5",
+                "snapshot": {
+                  "current": "factorial(1.5",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(1.5)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "1",
+                  "history": "factorial(1.5)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "trial": 2,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "1",
+              "history": "factorial(1.5)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:1",
+                "token": "1",
+                "snapshot": {
+                  "current": "factorial(1",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:.",
+                "token": ".",
+                "snapshot": {
+                  "current": "factorial(1.",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:5",
+                "token": "5",
+                "snapshot": {
+                  "current": "factorial(1.5",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(1.5)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "1",
+                  "history": "factorial(1.5)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "trial": 3,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "1",
+              "history": "factorial(1.5)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:1",
+                "token": "1",
+                "snapshot": {
+                  "current": "factorial(1",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:.",
+                "token": ".",
+                "snapshot": {
+                  "current": "factorial(1.",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:5",
+                "token": "5",
+                "snapshot": {
+                  "current": "factorial(1.5",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(1.5)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "1",
+                  "history": "factorial(1.5)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "hitCount": 3,
+        "trialCount": 3
+      },
+      {
+        "name": "n! → 2 → . → 9 → ) → =（factorial(2.9)）",
+        "role": "defect",
+        "steps": [
+          "factorial",
+          "2",
+          ".",
+          "9",
+          ")",
+          "="
+        ],
+        "expected": "非整数阶乘应报错或按 Γ(3.9) 计算，不应返回 2",
+        "trials": [
+          {
+            "trial": 1,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "2",
+              "history": "factorial(2.9)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:2",
+                "token": "2",
+                "snapshot": {
+                  "current": "factorial(2",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:.",
+                "token": ".",
+                "snapshot": {
+                  "current": "factorial(2.",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:9",
+                "token": "9",
+                "snapshot": {
+                  "current": "factorial(2.9",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(2.9)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "2",
+                  "history": "factorial(2.9)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "trial": 2,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "2",
+              "history": "factorial(2.9)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:2",
+                "token": "2",
+                "snapshot": {
+                  "current": "factorial(2",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:.",
+                "token": ".",
+                "snapshot": {
+                  "current": "factorial(2.",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:9",
+                "token": "9",
+                "snapshot": {
+                  "current": "factorial(2.9",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(2.9)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "2",
+                  "history": "factorial(2.9)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "trial": 3,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "2",
+              "history": "factorial(2.9)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:2",
+                "token": "2",
+                "snapshot": {
+                  "current": "factorial(2",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:.",
+                "token": ".",
+                "snapshot": {
+                  "current": "factorial(2.",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:9",
+                "token": "9",
+                "snapshot": {
+                  "current": "factorial(2.9",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(2.9)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "2",
+                  "history": "factorial(2.9)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "hitCount": 3,
+        "trialCount": 3
+      },
+      {
+        "name": "对照：n! → 5 → ) → =",
+        "role": "control",
+        "steps": [
+          "factorial",
+          "5",
+          ")",
+          "="
+        ],
+        "expected": "120",
+        "trials": [
+          {
+            "trial": 1,
+            "engine": "chrome-cdp",
+            "hit": true,
+            "observed": {
+              "current": "120",
+              "history": "factorial(5)"
+            },
+            "records": [
+              {
+                "action": "初始状态",
+                "snapshot": {
+                  "current": "0",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:n!",
+                "token": "factorial",
+                "snapshot": {
+                  "current": "factorial(",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:5",
+                "token": "5",
+                "snapshot": {
+                  "current": "factorial(5",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:)",
+                "token": ")",
+                "snapshot": {
+                  "current": "factorial(5)",
+                  "history": "",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": false,
+                    "angleMode": "deg"
+                  }
+                }
+              },
+              {
+                "action": "click:=",
+                "token": "=",
+                "snapshot": {
+                  "current": "120",
+                  "history": "factorial(5)",
+                  "modeIndicator": "角度模式",
+                  "modeButton": "切换到弧度模式",
+                  "internal": {
+                    "isNewCalculation": true,
+                    "angleMode": "deg"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "hitCount": 1,
+        "trialCount": 1
+      }
+    ]
+  }
+}

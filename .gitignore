@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+
+# Local working copies created by the test runner
+**/workspace/
+results/pilot*/
+*.log
+
+artifacts/

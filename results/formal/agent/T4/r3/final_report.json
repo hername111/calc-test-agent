@@ -1,0 +1,62 @@
+{
+  "task_id": "T4",
+  "scope": [
+    "R10.1",
+    "R11.1"
+  ],
+  "summary": "针对 R10（键盘操作）与 R11（显示区布局）编写并执行了 23 个界面级用例（连续两次运行结果完全一致）。结论：键盘仅支持数字、+ - * /、小数点、括号、Enter/=、Backspace、Escape、Delete；需求 R10.1 明确要求的 ^、s/c/t/l/n/r/f/a/p/E 以及模式切换键盘入口全部缺失，导致无法用键盘独立完成幂运算与科学函数计算（如键盘输入 sin(30) 得到“错误”）；页面也没有任何键位提示或帮助文档，映射不可获知。布局方面，.display 仅有 min-height:80px、无 max-height/overflow 限制，长数字（40 位）、长表达式（13 项连加）与长历史（60 位表达式）分别把显示区高度由 102px 撑到 176/213/120px，并把按钮区整体下推 14.5/96.5/9px，违背 R11.1。共报告 3 个缺陷。",
+  "defects": [
+    {
+      "title": "键盘缺失幂运算、全部科学函数、π/e 常数与模式切换的按键入口",
+      "requirement": "R10.1",
+      "steps": "每个用例在全新页面执行：\n1) 2 ^ 3 Enter：依次 pressKey('2')、pressKey('^')、pressKey('3')、pressKey('Enter')；\n2) 依次 pressKey('s')、pressKey('c')、pressKey('t')、pressKey('l')、pressKey('n')、pressKey('r')、pressKey('f')、pressKey('a')、pressKey('p')、pressKey('E')，每按一次后读取 #current；\n3) 对照：pressKey('Escape') 后 click('√')/click('n!')/click('|x|') 读取 #current；\n4) 端到端：pressKey('s')、'3'、'0'、')'、'Enter'；\n5) 模式切换：依次按 'm','M','d','D','g','G','h','?'，每次读取 #modeIndicator。",
+      "expected": "R10.1：键盘应覆盖界面上全部按钮，至少支持 `^` 输入幂、`s`/`c`/`t` 输入 sin/cos/tan、`l`/`n`/`r`/`f`/`a` 分别输入 log/ln/√/n!/|x|、`p` 输入 π、`E` 输入 e，且模式切换也要有键盘入口；按键行为应与点击对应按钮一致（因此 2^3 Enter 应得 8，s 30 ) Enter 应得 sin(30)=0.5）。",
+      "actual": "按 '^' 后 #current 仍为 \"2\"（未插入幂运算符），随后输入 3 并 Enter 得到 \"23\"（历史 \"23\"），而点击 x^y 得到 8；按 's'/'c'/'t'/'l'/'n'/'r'/'f'/'a'/'p'/'E' 后 #current 均保持 \"0\"（无任何反应），而点击对应按钮分别得到 \"sin(\"/\"cos(\"/\"tan(\"/\"log(\"/\"ln(\"/\"sqrt(\"/\"factorial(\"/\"abs(\"/\"π\"/\"e\"；键盘 s 3 0 ) Enter 使 #current 变为 \"30)\" 再求值得到 \"错误\"（历史 \"30)\"）；按 'm','M','d','D','g','G','h','?' 均不改变模式指示，始终为 \"角度模式\"。",
+      "evidence": [
+        "K02 键盘 ^ 应输入幂运算符（2 ^ 3 Enter 应为 8）",
+        "K03 键盘 s 应输入 sin(",
+        "K04 键盘 c 应输入 cos(",
+        "K05 键盘 t 应输入 tan(",
+        "K06 键盘 l 应输入 log(",
+        "K07 键盘 n 应输入 ln(",
+        "K08 键盘 r 应输入 √（与点击 √ 按钮一致）",
+        "K09 键盘 f 应输入 n!（与点击 n! 按钮一致）",
+        "K10 键盘 a 应输入 |x|（与点击 |x| 按钮一致）",
+        "K11 键盘 p 应输入常数 π",
+        "K12 键盘 E 应输入常数 e",
+        "K13 键盘应能独立完成一次科学函数计算（s 30 ) Enter = 0.5）",
+        "K14 键盘应有模式切换入口（尝试常见候选键）"
+      ]
+    },
+    {
+      "title": "页面无任何键盘键位映射提示或帮助，映射无法获知",
+      "requirement": "R10.1",
+      "steps": "打开计算器页面，读取页面全部可见文本（document.body.innerText）以及所有元素的 title/aria-label/placeholder/alt 属性，检索是否存在键盘键位提示或帮助入口。",
+      "expected": "R10.1：“上述映射应可通过界面提示或帮助文档获知”，即页面上应可见地说明各按键（数字、^、s/c/t/l/n/r/f/a/p/E、Enter/Backspace/Escape/Delete、模式切换等）的键位映射。",
+      "actual": "页面可见文本仅为 \"0\\nAC\\nCE\\n⌫\\n÷\\nsin\\ncos\\ntan\\n×\\nlog\\nln\\n√\\n-\\nx^y\\n7\\n8\\n9\\nπ\\n4\\n5\\n6\\ne\\n1\\n2\\n3\\n(\\n)\\n0\\n.\\n+\\nn!\\n|x|\\n=\\n切换到弧度模式\\n角度模式\"，所有 [title]/[aria-label]/[placeholder]/[alt] 属性集合为空数组 []，页面不存在任何键盘/快捷键说明或帮助入口。",
+      "evidence": [
+        "K15 键位映射应可通过界面提示或帮助文档获知"
+      ]
+    },
+    {
+      "title": "长数字、长表达式与长历史把显示区撑高并把按钮区整体下推",
+      "requirement": "R11.1",
+      "steps": "每个用例在全新页面执行，先记录基线几何（.display 与 .buttons 的 rect，以及 .display 的 computed maxHeight/overflow）：\n1) 连续点击 40 次 '1'；\n2) 连续点击 12 组 '1','2','3','+' 再点击 '9'（表达式 \"123 + 123 + ... + 9\"）；\n3) 连续点击 60 次 '1' 再点击 '+','1','='（历史区显示 60 位表达式）。每次输入后重新测量 .display 高度与 .buttons / .btn-equals 的 y 坐标。",
+      "expected": "R11.1：显示区应保持固定高度（或不超过固定最大高度），长数字/长表达式/长历史应通过缩小字号、截断、滚动或换行展示，显示区不得向下扩张并推动按钮区，按钮区 y 坐标应保持不变。",
+      "actual": "基线：.display height=102px（max-height:none, overflow:visible, 字号固定 28px/14px），.buttons.y=181.5px，.btn-equals.y=685.5px。\n长数字后：.display height 102→176px（y 59.5→0，已超出视口顶部），.buttons.y 181.5→196px，.btn-equals.y 685.5→700px；\n长表达式后：.display height 102→213px（y 59.5→45），.buttons.y 181.5→278px（下推 96.5px）；\n长历史后：.display height 102→120px（y 59.5→50.5），.buttons.y 181.5→190.5px。字号始终未缩小、未出现滚动或截断（displayScrollHeight==displayClientHeight）。",
+      "evidence": [
+        "L01 长数字输入不得撑高显示区或推动按钮区",
+        "L02 长表达式输入不得撑高显示区或推动按钮区",
+        "L03 长历史记录不得撑高显示区或推动按钮区"
+      ]
+    }
+  ],
+  "last_run_summary": {
+    "total": 23,
+    "passed": 6,
+    "failed": 17,
+    "all_executed": true
+  },
+  "run_count": 2,
+  "submitted_at": "2026-12-16T19:29:45+0800"
+}

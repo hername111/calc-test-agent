@@ -1,0 +1,2 @@
+# Python dependencies: none. The agent uses only the Python standard library.
+# Node dependencies are declared in package.json (Playwright).

@@ -1,0 +1,15 @@
+{
+  "name": "calc-test-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Feedback-driven LLM testing agent and reproducible evaluation harness for a scientific calculator",
+  "license": "MIT",
+  "scripts": {
+    "test:harness": "node harness/run_tests.cjs harness/example_tests.cjs",
+    "test:agent": "node harness/run_tests.cjs tests.js",
+    "pilot": "python -m agent.cli --task tasks/t1_expression.json --max-steps 8 --out results/pilot"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}

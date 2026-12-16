@@ -1,0 +1,37 @@
+{
+  "created_at": "2026-12-16T19:18:27+0800",
+  "tasks": [
+    "T1",
+    "T2",
+    "T3",
+    "T4"
+  ],
+  "repeats": 3,
+  "conditions": [
+    "agent",
+    "oneshot"
+  ],
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "max_tokens_per_call": "64000",
+  "temperature": 0.0,
+  "browser_channel": "chrome",
+  "workers": 3,
+  "sha256": {
+    "agent/llm.py": "b302017b5dfb68acd39fcffef938b665b9cbecfd9617ca1cdbbda4f7af08adbe",
+    "agent/loop.py": "15293d865bd1ac061b793f7fce70768aecb12c73eb8433c533ec3effc75945f5",
+    "agent/prompts.py": "571ce1c046508aad1e7eda15e3358a1e8ee81e662556b431a497a61a0787deb2",
+    "agent/tools.py": "1d1e907da201a7a0f96e4073a04898be0c1b404acb53e8739cd9ee03f3f997ae",
+    "baseline/oneshot.py": "d978a61d004162a50f81aefb982dfe69b99aa389a647f8f88fc3d60b444efb78",
+    "harness/driver.cjs": "b9eff11f9f3cc8e2c32086062f65b5dc2c731b1b809fb44b51b731e14c28fe8d",
+    "harness/run_tests.cjs": "df9d469148511c06dfa5cda9edb69ce056413b7329a1787041018ccce26528c3",
+    "target/REQUIREMENTS.md": "d3be62c776196953cf857f4e507d91ade58d26b590751051a134f8dd66f82df3",
+    "target/calculator/script.js": "a87f1ca7db75a34038d8a3d189aa4da70a92db31d17117b2f9969003b294bfe4",
+    "target/calculator/index.html": "468bf4285bb0011f9c40ad66e7f4ae139339501225d7157242034e3a54ab01ec",
+    "target/calculator/style.css": "fb6f87f2537d18ee86ae26a11b52195e262964fc26d1cbdc7738253871f67607",
+    "tasks/t1_expression.json": "9516ddc5b508f9da8be1197603eaf5d8cbdb8f638685f0506fcec11accf15200",
+    "tasks/t2_functions.json": "17a41a236cb572d059fa4683ca4389cf1703ae4f5caf7051127c09034e19f1c0",
+    "tasks/t3_state.json": "dc897e0ce148251263c729357ec1037982ddcd01645a3ec973742af2efb01ca8",
+    "tasks/t4_keyboard_layout.json": "75d5d39d154773c169a772220b4f5487675f389a3c649607cc88e4a78be9d7d7"
+  }
+}

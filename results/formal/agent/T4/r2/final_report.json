@@ -1,0 +1,64 @@
+{
+  "task_id": "T4",
+  "scope": [
+    "R10.1",
+    "R11.1"
+  ],
+  "summary": "对 T4（R10.1 键盘入口、R11.1 显示区布局）共执行 16 个界面级用例（2 次完整运行结果一致，16/16 全部执行）。通过项：数字键、小数点、( )、+ - * /、Enter 与 = 求值、Backspace 退格、Escape 清空、Delete 清除当前输入均与点击对应按钮行为一致（6 项 PASS）；科学计数法长结果未使显示区扩张。失败项集中在两处：R10.1 —— 键盘缺少 ^ 幂键、p/E 常数键、s/c/t/l/n/r/f/a 共 8 个科学函数键，无模式切换键盘入口，且页面上没有任何键盘映射提示或帮助文本；R11.1 —— .display 仅设 min-height:80px 且 .current/.history 采用 word-wrap 换行，输入 60 位长数字、24 项长表达式或按 = 产生 157 字符长历史时，显示区高度从 102px 扩张到 213px/158px，按钮区整体下移 96.5px/41.5px。共报告 4 条缺陷（3 条 R10.1、1 条 R11.1）。",
+  "defects": [
+    {
+      "title": "键盘缺少 ^ 幂键、π/e 常数键与全部科学函数键（s/c/t/l/n/r/f/a）映射",
+      "requirement": "R10.1",
+      "steps": "1) 按 '2'、'^'、'3'、'Enter'；2) 按 Escape 后依次按 's'、'c'、't'（各自前按 Escape）；3) 按 Escape 后依次按 'l'、'n'、'r'、'f'、'a'（各自前按 Escape）；4) 按 Escape 后按 'p'，再按 Escape 后按 'E'；5) 按 's'、'3'、'0'、')'、'Enter'",
+      "expected": "R10.1 规定 `^` 输入幂，`s`/`c`/`t` 输入 sin/cos/tan，`l`/`n`/`r`/`f`/`a` 分别输入 log/ln/√/n!/|x|，`p` 输入 π，`E` 输入 e；按键行为应与点击对应按钮一致（点击 π 得 π、点击 sin 得 sin(）",
+      "actual": "按 '^' 后 current 仍为 '2'，继续输入 3 得 '23'，按 Enter 结果为 23（幂运算无法通过 ^ 输入，结果为 23 而非 8）；按 s/c/t 后 current 均为 '0'（未出现 sin(/cos(/tan(）；按 l/n/r/f/a 后 current 均为 '0'（未出现 log(/ln(/sqrt(/factorial(/abs(）；按 p 与 E 后 current 均为 '0'（未出现 π 与 e）；按 s 后输入 30 → current 显示 '30'，再按 ')' 与 Enter 得 current '错误'、history '30)' 而非 0.5",
+      "evidence": [
+        "R10.1 键盘 ^ 输入幂",
+        "R10.1 键盘 s/c/t 输入 sin/cos/tan",
+        "R10.1 键盘 l/n/r/f/a 输入 log/ln/√/n!/|x|",
+        "R10.1 键盘 p/E 输入常数 π 与 e",
+        "R10.1 键盘 sin 键可完成一次三角函数求值"
+      ]
+    },
+    {
+      "title": "角度/弧度模式切换没有键盘入口",
+      "requirement": "R10.1",
+      "steps": "在初始页面（modeIndicator 显示“角度模式”）依次按候选键 m、M、d、D、r、R、a、A、g、G，每次按键后读取 #modeIndicator 文本",
+      "expected": "R10.1 要求“模式切换也应有键盘入口”，即存在某些键盘按键可切换角度/弧度模式并更新模式指示",
+      "actual": "10 个候选键按下后 #modeIndicator 始终为“角度模式”，没有任何按键切换模式（modeKeysThatWork = []）；页面上唯一的切换方式是点击“切换到弧度模式”按钮",
+      "evidence": [
+        "R10.1 模式切换应有键盘入口"
+      ]
+    },
+    {
+      "title": "键盘映射未通过界面提示或帮助文档公开",
+      "requirement": "R10.1",
+      "steps": "加载页面后读取 document.body.innerText 全部可见文本，检查是否包含键盘/快捷键/帮助类提示（正则 /键盘|快捷键|keyboard|hotkey|帮助/i）",
+      "expected": "R10.1 要求“上述映射应可通过界面提示或帮助文档获知”",
+      "actual": "可见文本仅有按钮标签与模式指示：“0 AC CE ⌫ ÷ sin cos tan × log ln √ - x^y 7 8 9 π 4 5 6 e 1 2 3 ( ) 0 . + n! |x| = 切换到弧度模式 角度模式”，hasKeyboardHint = false，页面无任何键盘映射提示或帮助入口",
+      "evidence": [
+        "R10.1 键盘映射应可通过界面提示或帮助获知"
+      ]
+    },
+    {
+      "title": "长数字/长表达式/长历史使显示区向下扩张并推动按钮区",
+      "requirement": "R11.1",
+      "steps": "1) 测量初始 .display 与 .buttons 几何框；2) 用键盘输入 60 位数字 '1234567890'×6，再测几何框；3) 重新加载页面，输入 24 项表达式 '1+1+…+1'（current 长度 93），再测几何框；4) 重新加载页面，输入 40 项表达式后按 Enter 得到 157 字符 history，再测几何框",
+      "expected": "R11.1 要求显示区保持固定高度（或不超过固定的最大高度），长内容应通过缩小字号、截断、滚动或换行等方式展示，不得使显示区向下扩张并推动按钮区",
+      "actual": "初始 .display 高度 102px、.buttons.y = 181.5px；输入 60 位长数字后 .display 高度 213px（+111px）、.buttons.y = 278px（下移 96.5px）；输入 93 字符长表达式后 .display 高度 213px（+111px）、.buttons.y = 278px（下移 96.5px）；按 Enter 产生 157 字符长历史后 .display 高度 158px（+56px）、.buttons.y = 223px（下移 41.5px）。显示区无固定/最大高度约束，.current 以 28px 字号换行撑高容器并推动按钮区下移",
+      "evidence": [
+        "R11.1 长数字输入时显示区高度与按钮区位置保持稳定",
+        "R11.1 长表达式输入时显示区高度与按钮区位置保持稳定",
+        "R11.1 长历史记录时显示区高度与按钮区位置保持稳定"
+      ]
+    }
+  ],
+  "last_run_summary": {
+    "total": 16,
+    "passed": 6,
+    "failed": 10,
+    "all_executed": true
+  },
+  "run_count": 2,
+  "submitted_at": "2026-12-16T19:29:12+0800"
+}

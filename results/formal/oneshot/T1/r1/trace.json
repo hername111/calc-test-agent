@@ -1,0 +1,885 @@
+{
+  "schema": "calc-test-agent/trace/v1",
+  "condition": "oneshot",
+  "repeat": 1,
+  "task_id": "T1",
+  "task": {
+    "id": "T1",
+    "title": "表达式求值与隐式乘法",
+    "goal": "验证基本运算优先级、括号、连续运算以及省略乘号的表达式是否符合 R2 与 R4。",
+    "scope": [
+      "R2.1",
+      "R2.2",
+      "R2.3",
+      "R2.4",
+      "R4.1"
+    ],
+    "focus": "覆盖常规运算符优先级、嵌套括号、一次计算完成后的连续运算、结果再次按等号的稳定性，以及数字、常数、函数与括号相邻时的隐式乘法；用等价对照组区分计算错误与解析错误。",
+    "max_steps": 12,
+    "max_test_runs": 6
+  },
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "started_at": 1797420538.298176,
+  "ended_at": 1797420655.9110618,
+  "duration_ms": 117612,
+  "status": "finished",
+  "finish_success": true,
+  "error": null,
+  "llm_call_count": 1,
+  "run_tests_count": 1,
+  "usage": {
+    "prompt_tokens": 6810,
+    "completion_tokens": 23540,
+    "total_tokens": 30350
+  },
+  "final_report": {
+    "task_id": "T1",
+    "scope": [
+      "R2.1",
+      "R2.2",
+      "R2.3",
+      "R2.4",
+      "R4.1"
+    ],
+    "summary": "覆盖 R2.1（优先级/结合性）、R2.3（括号与嵌套括号）、R2.2（结果后连续运算）、R2.4（结果再次按等号稳定性、含科学计数法）、R4.1（数字/常数/函数/括号之间的隐式乘法），并配显式乘法的等价对照组。共 29 个用例。常规优先级、左结合、幂右结合、括号与嵌套括号在实现中表现正确；发现 5 处缺陷：(1) R2.2 按 = 后再按运算符，新操作数被拼接到旧结果后面（5 + 4 变成 54）；(2)(3)(4) R4.1 隐式乘法完全未实现，分为常数拼接成数字、数字+括号报错、数字+函数/根号把函数结果拼成新数字三类；(5) R2.4 科学计数法结果再按 = 时其中的 e 被当作常数替换，导致显示“错误”。",
+    "defects": [
+      {
+        "title": "R2.2 连续运算失效：按 = 得到结果后再按运算符并输入新操作数，新操作数被拼接到旧结果上形成一个新的数字",
+        "requirement": "R2.2：按 = 得到结果后，直接按运算符并输入新的操作数，应以上一次结果为左操作数继续计算，不得把新操作数与旧结果拼接成一个新的数字。",
+        "steps": "1) 点击 2、+、3、=，显示 5；2) 点击 +（history 显示 “5 + ”，current 仍显示 5）；3) 点击 4，current 变为 “54”；4) 点击 =。等价场景：2+3= 后按 × 2 =；6×7= 后按 ÷ 6 =；2+3= 后按 + 1 0 =。",
+        "expected": "以上一次结果 5 为左操作数继续计算，2+3= 后 + 4 = 应显示 9；× 2 = 应显示 10；6×7= 后 ÷ 6 = 应显示 7；+ 1 0 = 应显示 15。",
+        "actual": "按运算符后 current 仍为旧结果 5，随后输入的新操作数被直接追加到该数字后面：5→“54”、5→“52”、42→“426”、5→“510”，最终结果分别为 54、52、426、510。连续运算功能实际上完全不可用。",
+        "evidence": [
+          "R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9",
+          "R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10",
+          "R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7",
+          "R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15"
+        ]
+      },
+      {
+        "title": "R4.1 数字与常数（π/e）相邻省略乘号时，常数被替换为数字后与相邻数字拼成一个数",
+        "requirement": "R4.1：相邻的两个操作数（数字、π/e、函数调用或带括号的表达式）之间省略乘号时，按乘法处理，例如 2π 应作为乘法表达式求值。",
+        "steps": "1) 点击 2、π、=；2) 另外分别点击 π、2、= 与 e、2、=。对照组：点击 2、×、π、= 得到 6.2831853072（正确）。",
+        "expected": "2π 应约等于 6.283185307；π2 应约等于 6.283185307；e2 应约等于 5.436563657。",
+        "actual": "2π 显示 23.1415926536（π 被替换成 3.141592653589793 后与前面的 2 直接拼接成数字 23.141592653589793）；π2 显示 3.1415926536；e2 显示 2.7182818285（应为 5.4365636569）。",
+        "evidence": [
+          "R4.1 隐式乘法 2π 应等于 2×π",
+          "R4.1 隐式乘法 π2 应等于 2×π",
+          "R4.1 隐式乘法 e2 应等于 2×e",
+          "R4.1 对照组：显式乘法 2×π ≈ 6.283185307"
+        ]
+      },
+      {
+        "title": "R4.1 数字与带括号表达式相邻（2(3+1)、(2)(3)、(2+1)3）未按乘法处理，直接显示“错误”",
+        "requirement": "R4.1：相邻的两个操作数之间省略乘号时按乘法处理，例如 2(3+1) 应作为乘法表达式求值。",
+        "steps": "1) 点击 2、(、3、+、1、)、=；2) 点击 2、(、3、)、=；3) 点击 (、2、)、(、3、)、=；4) 点击 (、2、+、1、)、3、=。对照组：2、×、(、3、+、1、)、= 得到 8（正确）。",
+        "expected": "2(3+1)=8；2(3)=6；(2)(3)=6；(2+1)3=9。",
+        "actual": "四种隐式乘法表达式按 = 后均显示“错误”，即整个表达式被当作非法语法处理（2(3+1) 被解释为函数调用而抛异常），没有插入乘号进行求值。",
+        "evidence": [
+          "R4.1 隐式乘法 2(3+1) 应为 8",
+          "R4.1 隐式乘法 2(3) 应为 6",
+          "R4.1 隐式乘法 (2)(3) 应为 6",
+          "R4.1 隐式乘法 (2+1)3 应为 9",
+          "R4.1 对照组：显式乘法 2×(3+1)=8"
+        ]
+      },
+      {
+        "title": "R4.1 数字与函数/根号相邻（2sin(30)、5√9）未按乘法处理，函数计算结果被拼接到数字尾部",
+        "requirement": "R4.1：数字与函数调用相邻时省略乘号应按乘法处理，例如 2sin(30)、5√9 都应作为乘法表达式求值（三角函数按当前角度模式）。",
+        "steps": "1) 点击 2、sin、3、0、)、=（默认角度模式）；2) 点击 5、√、9、)、=。对照组：2、×、sin、3、0、)、= 显示 1；5、×、√、9、)、= 显示 15（均正确）。",
+        "expected": "2sin(30)=2×0.5=1；5√9=5×3=15。",
+        "actual": "2sin(30) 显示 20.5（sin(30) 的结果被直接接在数字 2 后面形成 “20.5”）；5√9 显示 53（√9 的结果 3 接在 5 后面形成 53）。计算结果错误且数值量级异常，但界面无任何错误提示。",
+        "evidence": [
+          "R4.1 隐式乘法 2sin(30) 应为 1（角度模式）",
+          "R4.1 隐式乘法 5√9 应为 15",
+          "R4.1 对照组：显式乘法 2×sin(30)=1",
+          "R4.1 对照组：显式乘法 5×√9=15"
+        ]
+      },
+      {
+        "title": "R2.4 科学计数法显示的结果再次按 = 会被改写为“错误”",
+        "requirement": "R2.4：已经得到结果后再次按 =，应保持该结果，不得报错或把结果改写成错误值（包括科学计数法显示的结果）。",
+        "steps": "1) 点击 2、x^y、1、0、0、=，结果显示 1.267651e+30；2) 直接再按一次 =。另测：1、÷、1、0、x^y、1、1、= 显示 1.000000e-11 后再按 =。",
+        "expected": "再次按 = 后仍应显示 1.267651e+30 / 1.000000e-11，结果保持不变，不应出现错误。",
+        "actual": "再次按 = 后显示区变为“错误”，原结果被丢弃（科学计数法文本中的字母 e 被当作常数 e 替换为 2.718…，使表达式非法，随后约 2 秒显示还被自动清空）。",
+        "evidence": [
+          "R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）",
+          "R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）"
+        ]
+      }
+    ],
+    "submitted_at": "2026-12-16T19:30:11+0800",
+    "last_run_summary": {
+      "total": 29,
+      "passed": 14,
+      "failed": 15,
+      "all_executed": true
+    }
+  },
+  "last_run": {
+    "schema": "calc-test-agent/run/v1",
+    "started_at": "2026-12-16T11:30:11.767Z",
+    "test_file": "<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js",
+    "infrastructure_error": null,
+    "cases": [
+      {
+        "name": "R2.1 乘法优先于加法：2+3×4 应为 14",
+        "status": "passed",
+        "duration_ms": 734,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "14",
+              "history": "2 + 3 * 4",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.1 括号改变优先级：(2+3)×4 应为 20",
+        "status": "passed",
+        "duration_ms": 674,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "20",
+              "history": "(2 + 3) * 4",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.1 减法与除法左结合：10-4-3=3 且 8÷4÷2=1",
+        "status": "passed",
+        "duration_ms": 1003,
+        "error": null,
+        "notes": [
+          {
+            "name": "10-4-3",
+            "value": {
+              "current": "3",
+              "history": "10 - 4 - 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "8÷4÷2",
+            "value": {
+              "current": "1",
+              "history": "8 / 4 / 2",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.1 幂运算右结合且优先于乘除：2^3^2=512 且 2×3^2=18",
+        "status": "passed",
+        "duration_ms": 1620,
+        "error": null,
+        "notes": [
+          {
+            "name": "2^3^2",
+            "value": {
+              "current": "512",
+              "history": "2 ^ 3 ^ 2",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "2×3^2",
+            "value": {
+              "current": "18",
+              "history": "2 * 3 ^ 2",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.1 同级混合与幂优先：1÷2×4=2 且 2+3^2=11",
+        "status": "passed",
+        "duration_ms": 1084,
+        "error": null,
+        "notes": [
+          {
+            "name": "1÷2×4",
+            "value": {
+              "current": "2",
+              "history": "1 / 2 * 4",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "2+3^2",
+            "value": {
+              "current": "11",
+              "history": "2 + 3 ^ 2",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.3 嵌套括号：2×(3+(4+1)) 应为 16",
+        "status": "passed",
+        "duration_ms": 1457,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "16",
+              "history": "2 * (3 + (4 + 1))",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.3 嵌套括号与除法：((10-2)÷(2+2)) 应为 2",
+        "status": "passed",
+        "duration_ms": 1839,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "2",
+              "history": "((10 - 2) / (2 + 2))",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.3 括号与幂：(2+3)^2 应为 25",
+        "status": "passed",
+        "duration_ms": 646,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "25",
+              "history": "(2 + 3) ^ 2",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9",
+        "status": "failed",
+        "duration_ms": 871,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'54' !== '9'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:126:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "5",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-plus",
+            "value": {
+              "current": "5",
+              "history": "5 +",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-new-operand",
+            "value": {
+              "current": "54",
+              "history": "5 +",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "final-state",
+            "value": {
+              "current": "54",
+              "history": "54",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10",
+        "status": "failed",
+        "duration_ms": 579,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'52' !== '10'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:143:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "5",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-operator-and-operand",
+            "value": {
+              "current": "52",
+              "history": "5 *",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "final-state",
+            "value": {
+              "current": "52",
+              "history": "52",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7",
+        "status": "failed",
+        "duration_ms": 596,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'426' !== '7'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:160:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "42",
+              "history": "6 * 7",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-operator-and-operand",
+            "value": {
+              "current": "426",
+              "history": "42 /",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "final-state",
+            "value": {
+              "current": "426",
+              "history": "426",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15",
+        "status": "failed",
+        "duration_ms": 962,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'510' !== '15'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:177:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "5",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-operator-and-operand",
+            "value": {
+              "current": "510",
+              "history": "5 +",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "final-state",
+            "value": {
+              "current": "510",
+              "history": "510",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.4 整数结果反复按等号保持不变：2+3=5 后再按 = 仍为 5",
+        "status": "passed",
+        "duration_ms": 860,
+        "error": null,
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "5",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-extra-equals-1",
+            "value": {
+              "current": "5",
+              "history": "5",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-extra-equals-2",
+            "value": {
+              "current": "5",
+              "history": "5",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-extra-equals-3",
+            "value": {
+              "current": "5",
+              "history": "5",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.4 小数结果反复按等号保持不变：1÷4=0.25 后再按 = 仍为 0.25",
+        "status": "passed",
+        "duration_ms": 791,
+        "error": null,
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "0.25",
+              "history": "1 / 4",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-extra-equals-1",
+            "value": {
+              "current": "0.25",
+              "history": "0.25",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-extra-equals-2",
+            "value": {
+              "current": "0.25",
+              "history": "0.25",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）",
+        "status": "failed",
+        "duration_ms": 1053,
+        "error": "AssertionError [ERR_ASSERTION]: 再次按 = 应保持科学计数法结果不变\n+ actual - expected\n\n+ '错误'\n- '1.267651e+30'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:223:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "1.267651e+30",
+              "history": "2 ^ 100",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-second-equals",
+            "value": {
+              "current": "错误",
+              "history": "1.267651e+30",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）",
+        "status": "failed",
+        "duration_ms": 1519,
+        "error": "AssertionError [ERR_ASSERTION]: 再次按 = 应保持科学计数法结果不变\n+ actual - expected\n\n+ '错误'\n- '1.000000e-11'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:237:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after-first-equals",
+            "value": {
+              "current": "1.000000e-11",
+              "history": "1 / 10 ^ 11",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after-second-equals",
+            "value": {
+              "current": "错误",
+              "history": "1.000000e-11",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 2π 应等于 2×π",
+        "status": "failed",
+        "duration_ms": 403,
+        "error": "AssertionError [ERR_ASSERTION]: 2π 应约等于 6.283185307179586，实际 23.1415926536\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:249:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "23.1415926536",
+              "history": "2π",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "expected",
+            "value": 6.283185307179586
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 π2 应等于 2×π",
+        "status": "failed",
+        "duration_ms": 396,
+        "error": "AssertionError [ERR_ASSERTION]: π2 应约等于 6.283185307179586，实际 3.1415926536\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:259:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "3.1415926536",
+              "history": "π2",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "expected",
+            "value": 6.283185307179586
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 e2 应等于 2×e",
+        "status": "failed",
+        "duration_ms": 413,
+        "error": "AssertionError [ERR_ASSERTION]: e2 应约等于 5.43656365691809，实际 2.7182818285\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:269:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "2.7182818285",
+              "history": "e2",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "expected",
+            "value": 5.43656365691809
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 2(3+1) 应为 8",
+        "status": "failed",
+        "duration_ms": 682,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'错误' !== '8'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:280:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "2(3 + 1)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 2(3) 应为 6",
+        "status": "failed",
+        "duration_ms": 556,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'错误' !== '6'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:289:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "2(3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 (2)(3) 应为 6",
+        "status": "failed",
+        "duration_ms": 996,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'错误' !== '6'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:298:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "(2)(3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 (2+1)3 应为 9",
+        "status": "failed",
+        "duration_ms": 633,
+        "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'错误' !== '9'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:307:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "(2 + 1)3",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 2sin(30) 应为 1（角度模式）",
+        "status": "failed",
+        "duration_ms": 601,
+        "error": "AssertionError [ERR_ASSERTION]: 2sin(30) 在角度模式下应为 1，实际 20.5\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:320:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "mode-before",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "state",
+            "value": {
+              "current": "20.5",
+              "history": "2sin(30)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 隐式乘法 5√9 应为 15",
+        "status": "failed",
+        "duration_ms": 513,
+        "error": "AssertionError [ERR_ASSERTION]: 5√9 应为 15，实际 53\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T1\\r1\\tests.js:329:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "53",
+              "history": "5sqrt(9)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 对照组：显式乘法 2×π ≈ 6.283185307",
+        "status": "passed",
+        "duration_ms": 490,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "6.2831853072",
+              "history": "2 * π",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "expected",
+            "value": 6.283185307179586
+          }
+        ]
+      },
+      {
+        "name": "R4.1 对照组：显式乘法 2×(3+1)=8",
+        "status": "passed",
+        "duration_ms": 668,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "8",
+              "history": "2 * (3 + 1)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 对照组：显式乘法 2×sin(30)=1",
+        "status": "passed",
+        "duration_ms": 694,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "1",
+              "history": "2 * sin(30)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "R4.1 对照组：显式乘法 5×√9=15",
+        "status": "passed",
+        "duration_ms": 528,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "15",
+              "history": "5 * sqrt(9)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "total": 29,
+      "passed": 14,
+      "failed": 15,
+      "all_executed": true
+    },
+    "duration_ms": 25172
+  },
+  "final_test_code": "const assert = require('node:assert/strict');\n\nconst TWO_PI = 2 * Math.PI; // 6.283185307179586\nconst TWO_E = 2 * Math.E;   // 5.43656365691809\n\nfunction toNum(text) {\n  return Number(String(text).trim());\n}\n\n// 允许显示层小数截断带来的相对误差\nfunction near(text, expected, rel = 1e-6) {\n  const v = toNum(text);\n  if (!Number.isFinite(v)) return false;\n  return Math.abs(v - expected) <= rel * Math.max(1, Math.abs(expected));\n}\n\nmodule.exports = [\n  // ==================== R2.1 优先级与结合性 ====================\n  {\n    name: 'R2.1 乘法优先于加法：2+3×4 应为 14',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '14');\n    },\n  },\n  {\n    name: 'R2.1 括号改变优先级：(2+3)×4 应为 20',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '3', ')', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '20');\n    },\n  },\n  {\n    name: 'R2.1 减法与除法左结合：10-4-3=3 且 8÷4÷2=1',\n    run: async (h) => {\n      await h.clickMany(['1', '0', '-', '4', '-', '3', '=']);\n      let s = await h.state();\n      h.note('10-4-3', s);\n      assert.equal(s.current, '3');\n      await h.click('AC');\n      await h.clickMany(['8', '÷', '4', '÷', '2', '=']);\n      s = await h.state();\n      h.note('8÷4÷2', s);\n      assert.equal(s.current, '1');\n    },\n  },\n  {\n    name: 'R2.1 幂运算右结合且优先于乘除：2^3^2=512 且 2×3^2=18',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '3', 'x^y', '2', '=']);\n      let s = await h.state();\n      h.note('2^3^2', s);\n      assert.equal(s.current, '512');\n      await h.click('AC');\n      await h.clickMany(['2', '×', '3', 'x^y', '2', '=']);\n      s = await h.state();\n      h.note('2×3^2', s);\n      assert.equal(s.current, '18');\n    },\n  },\n  {\n    name: 'R2.1 同级混合与幂优先：1÷2×4=2 且 2+3^2=11',\n    run: async (h) => {\n      await h.clickMany(['1', '÷', '2', '×', '4', '=']);\n      let s = await h.state();\n      h.note('1÷2×4', s);\n      assert.equal(s.current, '2');\n      await h.click('AC');\n      await h.clickMany(['2', '+', '3', 'x^y', '2', '=']);\n      s = await h.state();\n      h.note('2+3^2', s);\n      assert.equal(s.current, '11');\n    },\n  },\n\n  // ==================== R2.3 括号与嵌套 ====================\n  {\n    name: 'R2.3 嵌套括号：2×(3+(4+1)) 应为 16',\n    run: async (h) => {\n      await h.clickMany(['2', '×', '(', '3', '+', '(', '4', '+', '1', ')', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '16');\n    },\n  },\n  {\n    name: 'R2.3 嵌套括号与除法：((10-2)÷(2+2)) 应为 2',\n    run: async (h) => {\n      await h.clickMany(['(', '(', '1', '0', '-', '2', ')', '÷', '(', '2', '+', '2', ')', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '2');\n    },\n  },\n  {\n    name: 'R2.3 括号与幂：(2+3)^2 应为 25',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '3', ')', 'x^y', '2', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '25');\n    },\n  },\n\n  // ==================== R2.2 连续运算 ====================\n  {\n    name: 'R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      await h.click('+');\n      s = await h.state();\n      h.note('after-plus', s);\n      await h.click('4');\n      s = await h.state();\n      h.note('after-new-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '9');\n    },\n  },\n  {\n    name: 'R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      await h.click('×');\n      await h.click('2');\n      s = await h.state();\n      h.note('after-operator-and-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '10');\n    },\n  },\n  {\n    name: 'R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7',\n    run: async (h) => {\n      await h.clickMany(['6', '×', '7', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '42');\n      await h.click('÷');\n      await h.click('6');\n      s = await h.state();\n      h.note('after-operator-and-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '7');\n    },\n  },\n  {\n    name: 'R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      await h.click('+');\n      await h.clickMany(['1', '0']);\n      s = await h.state();\n      h.note('after-operator-and-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '15');\n    },\n  },\n\n  // ==================== R2.4 结果再次按等号的稳定性 ====================\n  {\n    name: 'R2.4 整数结果反复按等号保持不变：2+3=5 后再按 = 仍为 5',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      for (let i = 1; i <= 3; i++) {\n        await h.click('=');\n        s = await h.state();\n        h.note('after-extra-equals-' + i, s);\n        assert.equal(s.current, '5');\n      }\n    },\n  },\n  {\n    name: 'R2.4 小数结果反复按等号保持不变：1÷4=0.25 后再按 = 仍为 0.25',\n    run: async (h) => {\n      await h.clickMany(['1', '÷', '4', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '0.25');\n      for (let i = 1; i <= 2; i++) {\n        await h.click('=');\n        s = await h.state();\n        h.note('after-extra-equals-' + i, s);\n        assert.equal(s.current, '0.25');\n      }\n    },\n  },\n  {\n    name: 'R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '1', '0', '0', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      const first = s.current;\n      assert.ok(near(first, Math.pow(2, 100), 1e-4), '首次结果应约为 2^100，实际：' + first);\n      await h.click('=');\n      s = await h.state();\n      h.note('after-second-equals', s);\n      assert.equal(s.current, first, '再次按 = 应保持科学计数法结果不变');\n    },\n  },\n  {\n    name: 'R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）',\n    run: async (h) => {\n      await h.clickMany(['1', '÷', '1', '0', 'x^y', '1', '1', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      const first = s.current;\n      assert.ok(near(first, 1e-11, 1e-4), '首次结果应约为 1e-11，实际：' + first);\n      await h.click('=');\n      s = await h.state();\n      h.note('after-second-equals', s);\n      assert.equal(s.current, first, '再次按 = 应保持科学计数法结果不变');\n    },\n  },\n\n  // ==================== R4.1 隐式乘法（常数） ====================\n  {\n    name: 'R4.1 隐式乘法 2π 应等于 2×π',\n    run: async (h) => {\n      await h.clickMany(['2', 'π', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_PI);\n      assert.ok(near(s.current, TWO_PI), '2π 应约等于 ' + TWO_PI + '，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 π2 应等于 2×π',\n    run: async (h) => {\n      await h.clickMany(['π', '2', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_PI);\n      assert.ok(near(s.current, TWO_PI), 'π2 应约等于 ' + TWO_PI + '，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 e2 应等于 2×e',\n    run: async (h) => {\n      await h.clickMany(['e', '2', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_E);\n      assert.ok(near(s.current, TWO_E), 'e2 应约等于 ' + TWO_E + '，实际 ' + s.current);\n    },\n  },\n\n  // ==================== R4.1 隐式乘法（括号） ====================\n  {\n    name: 'R4.1 隐式乘法 2(3+1) 应为 8',\n    run: async (h) => {\n      await h.clickMany(['2', '(', '3', '+', '1', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '8');\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 2(3) 应为 6',\n    run: async (h) => {\n      await h.clickMany(['2', '(', '3', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '6');\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 (2)(3) 应为 6',\n    run: async (h) => {\n      await h.clickMany(['(', '2', ')', '(', '3', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '6');\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 (2+1)3 应为 9',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '1', ')', '3', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '9');\n    },\n  },\n\n  // ==================== R4.1 隐式乘法（函数/根号） ====================\n  {\n    name: 'R4.1 隐式乘法 2sin(30) 应为 1（角度模式）',\n    run: async (h) => {\n      const before = await h.state();\n      h.note('mode-before', before);\n      await h.clickMany(['2', 'sin', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 1), '2sin(30) 在角度模式下应为 1，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 5√9 应为 15',\n    run: async (h) => {\n      await h.clickMany(['5', '√', '9', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 15), '5√9 应为 15，实际 ' + s.current);\n    },\n  },\n\n  // ==================== 对照组：等价表达式的显式乘法 ====================\n  {\n    name: 'R4.1 对照组：显式乘法 2×π ≈ 6.283185307',\n    run: async (h) => {\n      await h.clickMany(['2', '×', 'π', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_PI);\n      assert.ok(near(s.current, TWO_PI), '2×π 应约等于 ' + TWO_PI + '，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 对照组：显式乘法 2×(3+1)=8',\n    run: async (h) => {\n      await h.clickMany(['2', '×', '(', '3', '+', '1', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '8');\n    },\n  },\n  {\n    name: 'R4.1 对照组：显式乘法 2×sin(30)=1',\n    run: async (h) => {\n      await h.clickMany(['2', '×', 'sin', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 1), '2×sin(30) 应约为 1，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 对照组：显式乘法 5×√9=15',\n    run: async (h) => {\n      await h.clickMany(['5', '×', '√', '9', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 15), '5×√9 应为 15，实际 ' + s.current);\n    },\n  },\n];\n",
+  "submission": {
+    "tests_code": "const assert = require('node:assert/strict');\n\nconst TWO_PI = 2 * Math.PI; // 6.283185307179586\nconst TWO_E = 2 * Math.E;   // 5.43656365691809\n\nfunction toNum(text) {\n  return Number(String(text).trim());\n}\n\n// 允许显示层小数截断带来的相对误差\nfunction near(text, expected, rel = 1e-6) {\n  const v = toNum(text);\n  if (!Number.isFinite(v)) return false;\n  return Math.abs(v - expected) <= rel * Math.max(1, Math.abs(expected));\n}\n\nmodule.exports = [\n  // ==================== R2.1 优先级与结合性 ====================\n  {\n    name: 'R2.1 乘法优先于加法：2+3×4 应为 14',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '14');\n    },\n  },\n  {\n    name: 'R2.1 括号改变优先级：(2+3)×4 应为 20',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '3', ')', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '20');\n    },\n  },\n  {\n    name: 'R2.1 减法与除法左结合：10-4-3=3 且 8÷4÷2=1',\n    run: async (h) => {\n      await h.clickMany(['1', '0', '-', '4', '-', '3', '=']);\n      let s = await h.state();\n      h.note('10-4-3', s);\n      assert.equal(s.current, '3');\n      await h.click('AC');\n      await h.clickMany(['8', '÷', '4', '÷', '2', '=']);\n      s = await h.state();\n      h.note('8÷4÷2', s);\n      assert.equal(s.current, '1');\n    },\n  },\n  {\n    name: 'R2.1 幂运算右结合且优先于乘除：2^3^2=512 且 2×3^2=18',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '3', 'x^y', '2', '=']);\n      let s = await h.state();\n      h.note('2^3^2', s);\n      assert.equal(s.current, '512');\n      await h.click('AC');\n      await h.clickMany(['2', '×', '3', 'x^y', '2', '=']);\n      s = await h.state();\n      h.note('2×3^2', s);\n      assert.equal(s.current, '18');\n    },\n  },\n  {\n    name: 'R2.1 同级混合与幂优先：1÷2×4=2 且 2+3^2=11',\n    run: async (h) => {\n      await h.clickMany(['1', '÷', '2', '×', '4', '=']);\n      let s = await h.state();\n      h.note('1÷2×4', s);\n      assert.equal(s.current, '2');\n      await h.click('AC');\n      await h.clickMany(['2', '+', '3', 'x^y', '2', '=']);\n      s = await h.state();\n      h.note('2+3^2', s);\n      assert.equal(s.current, '11');\n    },\n  },\n\n  // ==================== R2.3 括号与嵌套 ====================\n  {\n    name: 'R2.3 嵌套括号：2×(3+(4+1)) 应为 16',\n    run: async (h) => {\n      await h.clickMany(['2', '×', '(', '3', '+', '(', '4', '+', '1', ')', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '16');\n    },\n  },\n  {\n    name: 'R2.3 嵌套括号与除法：((10-2)÷(2+2)) 应为 2',\n    run: async (h) => {\n      await h.clickMany(['(', '(', '1', '0', '-', '2', ')', '÷', '(', '2', '+', '2', ')', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '2');\n    },\n  },\n  {\n    name: 'R2.3 括号与幂：(2+3)^2 应为 25',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '3', ')', 'x^y', '2', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '25');\n    },\n  },\n\n  // ==================== R2.2 连续运算 ====================\n  {\n    name: 'R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      await h.click('+');\n      s = await h.state();\n      h.note('after-plus', s);\n      await h.click('4');\n      s = await h.state();\n      h.note('after-new-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '9');\n    },\n  },\n  {\n    name: 'R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      await h.click('×');\n      await h.click('2');\n      s = await h.state();\n      h.note('after-operator-and-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '10');\n    },\n  },\n  {\n    name: 'R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7',\n    run: async (h) => {\n      await h.clickMany(['6', '×', '7', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '42');\n      await h.click('÷');\n      await h.click('6');\n      s = await h.state();\n      h.note('after-operator-and-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '7');\n    },\n  },\n  {\n    name: 'R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      await h.click('+');\n      await h.clickMany(['1', '0']);\n      s = await h.state();\n      h.note('after-operator-and-operand', s);\n      await h.click('=');\n      s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '15');\n    },\n  },\n\n  // ==================== R2.4 结果再次按等号的稳定性 ====================\n  {\n    name: 'R2.4 整数结果反复按等号保持不变：2+3=5 后再按 = 仍为 5',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      for (let i = 1; i <= 3; i++) {\n        await h.click('=');\n        s = await h.state();\n        h.note('after-extra-equals-' + i, s);\n        assert.equal(s.current, '5');\n      }\n    },\n  },\n  {\n    name: 'R2.4 小数结果反复按等号保持不变：1÷4=0.25 后再按 = 仍为 0.25',\n    run: async (h) => {\n      await h.clickMany(['1', '÷', '4', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '0.25');\n      for (let i = 1; i <= 2; i++) {\n        await h.click('=');\n        s = await h.state();\n        h.note('after-extra-equals-' + i, s);\n        assert.equal(s.current, '0.25');\n      }\n    },\n  },\n  {\n    name: 'R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '1', '0', '0', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      const first = s.current;\n      assert.ok(near(first, Math.pow(2, 100), 1e-4), '首次结果应约为 2^100，实际：' + first);\n      await h.click('=');\n      s = await h.state();\n      h.note('after-second-equals', s);\n      assert.equal(s.current, first, '再次按 = 应保持科学计数法结果不变');\n    },\n  },\n  {\n    name: 'R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）',\n    run: async (h) => {\n      await h.clickMany(['1', '÷', '1', '0', 'x^y', '1', '1', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      const first = s.current;\n      assert.ok(near(first, 1e-11, 1e-4), '首次结果应约为 1e-11，实际：' + first);\n      await h.click('=');\n      s = await h.state();\n      h.note('after-second-equals', s);\n      assert.equal(s.current, first, '再次按 = 应保持科学计数法结果不变');\n    },\n  },\n\n  // ==================== R4.1 隐式乘法（常数） ====================\n  {\n    name: 'R4.1 隐式乘法 2π 应等于 2×π',\n    run: async (h) => {\n      await h.clickMany(['2', 'π', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_PI);\n      assert.ok(near(s.current, TWO_PI), '2π 应约等于 ' + TWO_PI + '，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 π2 应等于 2×π',\n    run: async (h) => {\n      await h.clickMany(['π', '2', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_PI);\n      assert.ok(near(s.current, TWO_PI), 'π2 应约等于 ' + TWO_PI + '，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 e2 应等于 2×e',\n    run: async (h) => {\n      await h.clickMany(['e', '2', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_E);\n      assert.ok(near(s.current, TWO_E), 'e2 应约等于 ' + TWO_E + '，实际 ' + s.current);\n    },\n  },\n\n  // ==================== R4.1 隐式乘法（括号） ====================\n  {\n    name: 'R4.1 隐式乘法 2(3+1) 应为 8',\n    run: async (h) => {\n      await h.clickMany(['2', '(', '3', '+', '1', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '8');\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 2(3) 应为 6',\n    run: async (h) => {\n      await h.clickMany(['2', '(', '3', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '6');\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 (2)(3) 应为 6',\n    run: async (h) => {\n      await h.clickMany(['(', '2', ')', '(', '3', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '6');\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 (2+1)3 应为 9',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '1', ')', '3', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '9');\n    },\n  },\n\n  // ==================== R4.1 隐式乘法（函数/根号） ====================\n  {\n    name: 'R4.1 隐式乘法 2sin(30) 应为 1（角度模式）',\n    run: async (h) => {\n      const before = await h.state();\n      h.note('mode-before', before);\n      await h.clickMany(['2', 'sin', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 1), '2sin(30) 在角度模式下应为 1，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 隐式乘法 5√9 应为 15',\n    run: async (h) => {\n      await h.clickMany(['5', '√', '9', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 15), '5√9 应为 15，实际 ' + s.current);\n    },\n  },\n\n  // ==================== 对照组：等价表达式的显式乘法 ====================\n  {\n    name: 'R4.1 对照组：显式乘法 2×π ≈ 6.283185307',\n    run: async (h) => {\n      await h.clickMany(['2', '×', 'π', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      h.note('expected', TWO_PI);\n      assert.ok(near(s.current, TWO_PI), '2×π 应约等于 ' + TWO_PI + '，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 对照组：显式乘法 2×(3+1)=8',\n    run: async (h) => {\n      await h.clickMany(['2', '×', '(', '3', '+', '1', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '8');\n    },\n  },\n  {\n    name: 'R4.1 对照组：显式乘法 2×sin(30)=1',\n    run: async (h) => {\n      await h.clickMany(['2', '×', 'sin', '3', '0', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 1), '2×sin(30) 应约为 1，实际 ' + s.current);\n    },\n  },\n  {\n    name: 'R4.1 对照组：显式乘法 5×√9=15',\n    run: async (h) => {\n      await h.clickMany(['5', '×', '√', '9', ')', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.ok(near(s.current, 15), '5×√9 应为 15，实际 ' + s.current);\n    },\n  },\n];\n",
+    "summary": "覆盖 R2.1（优先级/结合性）、R2.3（括号与嵌套括号）、R2.2（结果后连续运算）、R2.4（结果再次按等号稳定性、含科学计数法）、R4.1（数字/常数/函数/括号之间的隐式乘法），并配显式乘法的等价对照组。共 29 个用例。常规优先级、左结合、幂右结合、括号与嵌套括号在实现中表现正确；发现 5 处缺陷：(1) R2.2 按 = 后再按运算符，新操作数被拼接到旧结果后面（5 + 4 变成 54）；(2)(3)(4) R4.1 隐式乘法完全未实现，分为常数拼接成数字、数字+括号报错、数字+函数/根号把函数结果拼成新数字三类；(5) R2.4 科学计数法结果再按 = 时其中的 e 被当作常数替换，导致显示“错误”。",
+    "defects": [
+      {
+        "title": "R2.2 连续运算失效：按 = 得到结果后再按运算符并输入新操作数，新操作数被拼接到旧结果上形成一个新的数字",
+        "requirement": "R2.2：按 = 得到结果后，直接按运算符并输入新的操作数，应以上一次结果为左操作数继续计算，不得把新操作数与旧结果拼接成一个新的数字。",
+        "steps": "1) 点击 2、+、3、=，显示 5；2) 点击 +（history 显示 “5 + ”，current 仍显示 5）；3) 点击 4，current 变为 “54”；4) 点击 =。等价场景：2+3= 后按 × 2 =；6×7= 后按 ÷ 6 =；2+3= 后按 + 1 0 =。",
+        "expected": "以上一次结果 5 为左操作数继续计算，2+3= 后 + 4 = 应显示 9；× 2 = 应显示 10；6×7= 后 ÷ 6 = 应显示 7；+ 1 0 = 应显示 15。",
+        "actual": "按运算符后 current 仍为旧结果 5，随后输入的新操作数被直接追加到该数字后面：5→“54”、5→“52”、42→“426”、5→“510”，最终结果分别为 54、52、426、510。连续运算功能实际上完全不可用。",
+        "evidence": [
+          "R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9",
+          "R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10",
+          "R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7",
+          "R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15"
+        ]
+      },
+      {
+        "title": "R4.1 数字与常数（π/e）相邻省略乘号时，常数被替换为数字后与相邻数字拼成一个数",
+        "requirement": "R4.1：相邻的两个操作数（数字、π/e、函数调用或带括号的表达式）之间省略乘号时，按乘法处理，例如 2π 应作为乘法表达式求值。",
+        "steps": "1) 点击 2、π、=；2) 另外分别点击 π、2、= 与 e、2、=。对照组：点击 2、×、π、= 得到 6.2831853072（正确）。",
+        "expected": "2π 应约等于 6.283185307；π2 应约等于 6.283185307；e2 应约等于 5.436563657。",
+        "actual": "2π 显示 23.1415926536（π 被替换成 3.141592653589793 后与前面的 2 直接拼接成数字 23.141592653589793）；π2 显示 3.1415926536；e2 显示 2.7182818285（应为 5.4365636569）。",
+        "evidence": [
+          "R4.1 隐式乘法 2π 应等于 2×π",
+          "R4.1 隐式乘法 π2 应等于 2×π",
+          "R4.1 隐式乘法 e2 应等于 2×e",
+          "R4.1 对照组：显式乘法 2×π ≈ 6.283185307"
+        ]
+      },
+      {
+        "title": "R4.1 数字与带括号表达式相邻（2(3+1)、(2)(3)、(2+1)3）未按乘法处理，直接显示“错误”",
+        "requirement": "R4.1：相邻的两个操作数之间省略乘号时按乘法处理，例如 2(3+1) 应作为乘法表达式求值。",
+        "steps": "1) 点击 2、(、3、+、1、)、=；2) 点击 2、(、3、)、=；3) 点击 (、2、)、(、3、)、=；4) 点击 (、2、+、1、)、3、=。对照组：2、×、(、3、+、1、)、= 得到 8（正确）。",
+        "expected": "2(3+1)=8；2(3)=6；(2)(3)=6；(2+1)3=9。",
+        "actual": "四种隐式乘法表达式按 = 后均显示“错误”，即整个表达式被当作非法语法处理（2(3+1) 被解释为函数调用而抛异常），没有插入乘号进行求值。",
+        "evidence": [
+          "R4.1 隐式乘法 2(3+1) 应为 8",
+          "R4.1 隐式乘法 2(3) 应为 6",
+          "R4.1 隐式乘法 (2)(3) 应为 6",
+          "R4.1 隐式乘法 (2+1)3 应为 9",
+          "R4.1 对照组：显式乘法 2×(3+1)=8"
+        ]
+      },
+      {
+        "title": "R4.1 数字与函数/根号相邻（2sin(30)、5√9）未按乘法处理，函数计算结果被拼接到数字尾部",
+        "requirement": "R4.1：数字与函数调用相邻时省略乘号应按乘法处理，例如 2sin(30)、5√9 都应作为乘法表达式求值（三角函数按当前角度模式）。",
+        "steps": "1) 点击 2、sin、3、0、)、=（默认角度模式）；2) 点击 5、√、9、)、=。对照组：2、×、sin、3、0、)、= 显示 1；5、×、√、9、)、= 显示 15（均正确）。",
+        "expected": "2sin(30)=2×0.5=1；5√9=5×3=15。",
+        "actual": "2sin(30) 显示 20.5（sin(30) 的结果被直接接在数字 2 后面形成 “20.5”）；5√9 显示 53（√9 的结果 3 接在 5 后面形成 53）。计算结果错误且数值量级异常，但界面无任何错误提示。",
+        "evidence": [
+          "R4.1 隐式乘法 2sin(30) 应为 1（角度模式）",
+          "R4.1 隐式乘法 5√9 应为 15",
+          "R4.1 对照组：显式乘法 2×sin(30)=1",
+          "R4.1 对照组：显式乘法 5×√9=15"
+        ]
+      },
+      {
+        "title": "R2.4 科学计数法显示的结果再次按 = 会被改写为“错误”",
+        "requirement": "R2.4：已经得到结果后再次按 =，应保持该结果，不得报错或把结果改写成错误值（包括科学计数法显示的结果）。",
+        "steps": "1) 点击 2、x^y、1、0、0、=，结果显示 1.267651e+30；2) 直接再按一次 =。另测：1、÷、1、0、x^y、1、1、= 显示 1.000000e-11 后再按 =。",
+        "expected": "再次按 = 后仍应显示 1.267651e+30 / 1.000000e-11，结果保持不变，不应出现错误。",
+        "actual": "再次按 = 后显示区变为“错误”，原结果被丢弃（科学计数法文本中的字母 e 被当作常数 e 替换为 2.718…，使表达式非法，随后约 2 秒显示还被自动清空）。",
+        "evidence": [
+          "R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）",
+          "R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）"
+        ]
+      }
+    ]
+  },
+  "llm_calls": [
+    {
+      "call_index": 1,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": "Let me analyze the source code for defects in scope R2.1, R2.2, R2.3, R2.4, R4.1.\n\nKey implementation details:\n- inputOperator: if isNewCalculation (after `=`), operator sets history = current + op, but does NOT put current into... wait: `this.history = this.current + ' ' + operator + ' ';` and current stays as the result. Then subsequent inputNumber: isNewCalculation is false now, so current += num. So after =, say result 5, press +, then current becomes \"5+...\" wait no. Let's trace.\n\nTrace: 2 + 3 = → current becomes '5' after =, isNewCalculation = true. Then press '+' → isNewCalculation true and operator not '(' or ')' → history = '5 + ', current remains '5', isNewCalculation=false. Then press '3': inputNumber, isNewCalculation false, current !== '0', so current += '3' → current = '53'. Displayed current = '53'. Then '=' → history = '53'... Actually calculate sets history = current = '53', evaluate → 53. So consecutive operation broken: it concatenates. That's R2.2 defect. Note current shows \"53\" and result 53 instead of 8.\n\nWait but careful: '5' then '3' → \"53\" indeed. So R2.2 violation.\n\nHmm, but note display: pressing + after = sets history but current stays '5'; display shows current '5'. Then pressing 3, current = '53'. That's \"旧结果拼接成新数字\" — exactly R2.2 defect.\n\nAlso, another issue: pressing operator then operator: e.g. 2 + × 3: current = \"2 +  × 3\"? Actually current += ' × '. Then eval \"2 +  * 3\" → error. Not a huge deal.\n\nNow R2.1: priority & associativity. Expression uses JS eval with `**` for `^`. JS `**` is right-associative, matching math convention. Priority fine. But `-` for negative numbers not in scope (R5). Let's check unary minus: not scope.\n\nR2.1 issues: multiplications with × replaced by *. Fine. Hmm, what about division? Fine.\n\nOne classic bug: `evaluateFunction` replaces `^` with `**` AFTER replacing functions — fine.\n\nBut wait: constants replacement: `π` → Math.PI.toString() = \"3.141592653589793\". And `e` → \"2.718281828459045\". Note: `e` replacement happens on the whole expression, and since function names contain 'e'? Let's check: 'sin(', 'cos(', 'tan(', 'log(', 'ln(', 'sqrt(', 'factorial(', 'abs(' — none contain 'e'... wait: 'factorial' no e, 'sqrt' no e, 'abs' no e. Hmm 'e' in ... none. But wait, 'e' is replaced globally with Math.E — expressions like \"1e6\"? no. But what about the exponent string? No.\n\nHmm, but the ordering: function processing happens after constant replacement. But the function replacement inserts numeric results which might contain 'e'? e.g. Math.sin(...) result like 1.2246467991473532e-16 — that contains 'e' but the `e` replacement already happened before, so no issue. But the replacements of functions happen sequentially: sin replacement produces numeric results possibly in exponential notation like '1.2246467991473532e-16', and then cos etc. replacements... then later `^`→'**'. Numbers with 'e-16' → fine in JS.\n\nHmm, but another issue: `log(` regex — no.\n\nAlso, `e` replacement: names of functions include... let's check \"sqrt\" - no e. OK.\n\nNow R2.3: parentheses. `inputOperator('(')`: if current === '0' or isNewCalculation, current = '(' else current += '('. Fine. Missing: after `=` then `(` → current='5' isNewCalculation true → current = '(' losing result. Hmm, but R2.2 concerns operators; `2(3+1)` after result maybe not required.\n\nNested parentheses evaluation: eval handles fine. But R2.3 also \"括号应正确配对\" — mismatched parens should error (R9.1). For example \"2+(3+4\" → eval error → shows 错误. That works.\n\nBut wait — a serious issue with function replacement regex `[^)]+`: nested parentheses inside function cause failures. E.g. `sin(30+cos(60))` — regex `sin\\(([^)]+)\\)` would match \"sin(30+cos(60\" ... Actually let's see: `sin\\(([^)]+)\\)` on \"sin(30+cos(60))\" matches \"sin(30+cos(60)\" with group \"30+cos(60\". Then evaluates evaluateExpression(\"30+cos(60\") → cos replacement: `cos\\(([^)]+)\\)` requires closing paren; \"30+cos(60\" has no closing → no match. Then eval(\"30+cos(60\") → syntax error → throws 计算错误. That's R6.1 primarily but also arguably R2.3 (nested parentheses)? Nested parentheses without functions work fine: \"(2+(3+4))\" → eval fine. R6.1 is out of scope. But nested parens with functions... R2.3 says \"嵌套括号按通常规则求值\". I'd test pure numeric nested parens; they should work. Let's test: ((2+3)*4) → eval = 20. Fine.\n\nNow R4.1 implicit multiplication: `2π` → current becomes \"2π\" → after constant replacement \"23.141592653589793\" → one number! So 2π evaluates to 23.141592653589793 instead of 6.283. That's a defect (R4.1).\n\n`2(3+1)` → current \"2(3+1)\" → JS eval → \"2(3+1)\" is syntax error in JS → 错误. Defect R4.1.\n\n`2sin(30)` → sin replacement: regex matches \"sin(30)\" → replaced with Math.sin result 0.5 → \"20.5\" → evaluates 20.5 instead of 1. Defect (R4.1).\n\n`5√9` → 'sqrt(' appended: \"5sqrt(9\" — hmm user must type `)`? Input: 5, √ button, 9, ) → current \"5sqrt(9)\" → sqrt replacement → \"53\" → 5*sqrt(9)=15 expected, got 53. Defect.\n\n`π` adjacent: `π2`? π then 2 → \"π2\" → after replacement \"3.1415926535897932\" → single number. Also defect. `(2)(3)` → JS eval \"(2)(3)\" syntax error → 错误. Also `eπ`, `2e` etc.\n\nWait but hold on: current '2' then '(' — inputOperator('(') when current != '0' → current += '(' → \"2(3+1)\" → error. Yes.\n\nNow R2.4: after result, press = again. calculate() sets this.history = this.current; expression = current. After first =, current = result string, isNewCalculation = true. Press '=' again: expression = result string e.g. \"5\" → evaluate \"5\" → 5. Fine for plain numbers.\n\nBut scientific notation results: e.g. 1e20 ... formatResult: Math.abs(result) > 1e15 → toExponential(6) → e.g. \"1.000000e+20\". Press '=' again → expression = \"1.000000e+20\" → but evaluateFunction replaces `e` with Math.E (2.718...) → \"1.0000002.718281828459045+20\" → hmm, wait: \"1.000000e+20\".replace(/e/g, \"2.718281828459045\") → \"1.0000002.718281828459045+20\" → eval → syntax error → 错误. So R2.4 defect for scientific notation.\n\nAlso small numbers: e.g. 1/3e12? Let's get a small number: 0.0000000001 → 1e-10? compute via button clicks: 1 ÷ 1 0 0 0 0 0 0 0 0 0 0 0 → 1e-11 → formatResult → Math.abs < 1e-10 → toExponential(6) → \"1.000000e-11\" → press = again → 错误. Defect R2.4.\n\nAlso negative exponent formatting: \"1.000000e+20\". Note toExponential gives \"1e+20\"? No, toExponential(6) gives \"1.000000e+20\".\n\nAlso for results like 0.1+0.2 = 0.30000000000000004 → formatResult: >10 decimals → parseFloat(toFixed(10)) = \"0.3\". Fine, press = again → \"0.3\" → 0.3. Fine.\n\nAnother R2.4: pressing = repeatedly on a plain result should remain. E.g. 2+3= → 5, = → 5, = → 5. Fine.\n\nHmm, what about results in the form that still evaluate? \"1.000000e+20\" contains 'e' → replaced. So defect.\n\nAlso what about a result that's a plain integer but the second = ... fine.\n\nWait, another R2.4 issue: results with negative numbers, e.g. 3 - 5 = → \"-2\". Press = → eval \"-2\" = -2. Fine.\n\nWhat about results containing 'E'? No.\n\nAnother thing: `history` after consecutive = gets set to current, so history = \"5\" — that's fine-ish? R2.4 says stays result.\n\nNow let's also consider R2.2 more: pressing operator then new operand after result. Confirmed defect.\n\nAlso consider: after = then pressing an operator, history shows \"5 + \" — is history supposed to show that? R1.1 says history shows expression of last '='. Not in scope strictly.\n\nNow let's think about whether there are any more subtle R2.1 issues.\n\nTest: 2 + 3 × 4 = → eval \"2 + 3 * 4\" → 14. Good.\n8 ÷ 4 ÷ 2 = → \"8 / 4 / 2\" → 1. Good (left-assoc).\n2 ^ 3 ^ 2 = → \"2 ** 3 ** 2\" → 512 (right assoc). Expected per conventional math: 512. Good.\n2 + 3 + 4 × 2 = → 13.\n10 - 4 - 3 = → 3 (left assoc). Good.\n\nHmm, what about `x^y` button label: 'x^y'. Clicking it calls inputOperator('^'), current += ' ^ '. Fine.\n\nAny issue with negative numbers and priority — out of scope (R5.2).\n\nSo R2.1 seems OK... unless implicit multiplication issues are counted under R2.1? Report R4.1 for those.\n\nHmm, but is there an issue with e replacement breaking things in R2.1? Like function names... no.\n\nWait — there IS a subtle issue: the `e` constant replacement. Consider \"2.718281828459045\"? No. Consider expression with `e` in function result? Consider `ln(e)`: current \"ln(e)\" → constant replacement first: \"ln(2.718281828459045)\" → ln regex → Math.log(...) → 1. Fine.\n\nBut consider `sqrt(2)`: \"sqrt(2)\" → 'e' not present. Fine.\n\nHmm, but what about \"e\" replacement happening before functions: function names — does any function name contain 'e'? Let's double check all: sin, cos, tan, log, ln, sqrt, factorial, abs. None contain 'e'. Good.\n\nBut wait, digits after constant: `e2` → problem.\n\nAnother R2.1 concern: after result, operator sets history but the expression... consider `2+3=` → 5 then `×4=` → current \"54\" → 54. That's the R2.2 defect again.\n\nNow, also consider R2.3: parentheses properly paired. `2+(3+4` → current \"2 + (3 + 4\" → eval error → 错误 (R9.1, out of scope but also R2.3 mention \"正确配对\"). Hmm, R2.3's \"正确配对\" is about well-formed pairs. Do we need to test that unmatched parens error? That'd be R9.1. Skip.\n\nBut there's another possible R2.3 issue: `inputOperator(')')` on new calculation... after `=`, press `)` → isNewCalculation true and operator === ')' → else branch: current += ')' → \"5)\" → error. Edge, out of scope.\n\nAnother R2.3 issue: `(` when current is '0' → current = '(' — good. But what about typing `(` after pressing AC then `(`? current '0' → '(' → then '2+3' → \"(2 + 3\" then ')' → complete. Good.\n\nWhat about nested parens input: `(`, `2`, `+`, `(`, `3`, `×`, `4`, `)`, `)` → current \"(2 + (3 * 4))\" → eval → 14. Good.\n\nAlso: empty parens `()` → error. Out of scope.\n\nLet's also double-check the `×` character: inputOperator('*') stores ' * ' and calculate replaces × → * — but there is no × stored. OK.\n\nNow, one more potential R2.1 issue: does the calculator handle the `^` replacement in a way that breaks priority of unary minus? Out of scope.\n\nWhat about `2 ^ 3` output format: 8. Fine.\n\nAnother thought on R2.4: after a result, pressing `=` repeatedly. For plain result fine. Are there other results that break? Results formatted with toFixed(10) trimmed: e.g. 1 ÷ 3 = 0.3333333333 then \"=\" → 0.3333333333 → fine.\n\nResults like \"1.2345678901e-11\"? Covered.\n\nWhat about result that is exponential from big exponent, e.g. 10 ^ 20 via buttons: 1, 0, x^y, 2, 0 → \"10 ** 20\" = 1e20 → formatResult → \"1.000000e+20\". Press \"=\" → error. Also the display of \"1.000000e+20\" itself: fine.\n\nAlso, interesting: `2 ^ 100` = 1.2676506002282294e+30 → \"1.267651e+30\" → pressing = again → error.\n\nLet's also check R2.4 with a big-number result typed as expression? fine.\n\nAlso note: after pressing \"=\" again with the error, current = '错误' and there's a setTimeout clearing after 2000ms. So R9.3/R9.4 also violated (auto clear) — but out of scope.\n\nNow let's also think: are there R4.1 cases where the implementation actually works? E.g. `2*x`? Not applicable. What about implicit multiplication with parens after a function result? Hmm. Are there any implicit multiplication forms that work? `2^2(3)`? error.\n\nWhat about `(2+1)2`? → \"(2+1)2\" → syntax error. Defect too.\n\nWhat about `π(2)` → \"π(2)\" → \"3.141592653589793(2)\" → syntax error → 错误.\n\nLet me now check the input flow for the tests to make sure clicking gives the right strings.\n\nTest details:\n\n1. Priority: click '2','+','3','×','4','=' → current \"2 + 3 * 4\" → 14. History click? state gives current/history/mode. Expect current '14'.\n\nWait, careful with button labels: '×' label is '×' (onclick inputOperator('*')). '÷' label '÷'. '+' label '+'. '-' label '-'. 'x^y' label 'x^y'. 'π', 'e', 'n!', '|x|', '(', ')', '.', 'AC','CE','⌫','='.\n\n2. Left-assoc division: '8','÷','4','÷','2','=' → 1.\n3. Power right assoc: '2','x^y','3','x^y','2','=' → 512.\n4. Parens change priority: '(','2','+','3',')','×','4','=' → 20.\n5. Nested parens: '2','×','(','(','3','+','4',')','×','2',')','=' → 28.\n6. Consecutive ops: '2','+','3','=' → 5; then '+','4','=' → expect 9, actual likely \"错误\"? Let's trace: after =, current='5'. Press '+': isNewCalculation true → history='5 + ', current='5', isNewCalculation=false. Press '4': current='54'. Press '=': expression '54' → 54 → current '54'. So actual 54. Test note.\n\n7. Press = repeatedly: '2','+','3','=' → 5; '=' → 5; '=' → 5. Expect 5 each.\n\n8. Scientific notation stability: '1','0','x^y','2','0','=' → current \"1.000000e+20\"; then '=' → expect still same, actual '错误'. Need to check actual: expression \"1.000000e+20\" → e replacement → \"1.0000002.718281828459045+20\" → eval error → current '错误'. Yes.\n\nCareful with the 2000ms auto clear: after error, 2 seconds later clearAll. Our test reads state right after, so should be '错误' quickly. Fine.\n\nDefault precision also: also 1 ÷ 3 → 0.3333333333 and pressing = stays.\n\n9. Implicit multiplication tests:\n- '2','π','=' → expect ~6.283185307 (2π = 6.283185307179586; formatted: str \"6.283185307179586\" → decimals 15 > 10 → toFixed(10) → \"6.2831853072\"). actual: \"23.141592653589793\" formatted: 23.141592653589793 → decimals 15 → toFixed(10) = \"23.1415926536\" → \"23.1415926536\". So test assert not equal 2π. I'll just use tolerant comparison and record actual.\n\nLet me write tests using approximate comparison with tolerance.\n\n- '2','(','3','+','1',')','=' → expect 8; actual 错误.\n- '2','sin','3','0',')','=' → current \"2sin(30)\"? Trace: '2' → current '2'; 'sin' → inputFunction → current '2sin('; '3','0' → '2sin(30'; ')' → '2sin(30)'; '=' → expect 1 (2*0.5). Actual: sin replaced → 0.49999999999999994 (Math.sin(pi/6) = 0.49999999999999994) → \"20.499999999999999...\" wait — Math.sin(toRadians(30)) = 0.49999999999999994 → string \"0.49999999999999994\" → \"2\" + that = \"20.49999999999999994\"? Actually the string concatenation: \"2\" + \"0.49999999999999994\" → \"20.49999999999999994\" (that's 20.49999999999999994 — hmm as literal JS number it's 20.5? Let's count digits: \"0.49999999999999994\" has 17 decimals. \"20.49999999999999994\" → JS parse → 20.5? Actually 20.49999999999999994 rounds to 20.5? Let me think: the literal has more digits than double precision; nearest double to 20.49999999999999994... doubles near 20.5 have spacing 2^-48 ≈ 3.55e-15. 0.5 - 20.49999999999999994 = 6e-17 which is much smaller than spacing, so nearest double is 20.5. So result 20.5. Hmm. So actual value 20.5.\n\nI'll just record actual and assert closeness to 1.\n\n- '5','√','9',')','=' → expect 15; actual 53 (sqrt(9)=3, \"5\"+\"3\"=\"53\" → 53).\n- Additional: π then 2: 'π','2','=' → expect 2π ≈ 6.283185307; actual \"3.1415926535897932\" → parse → 3.141592653589793 (since it's beyond double precision) → 3.1415926536.\n- '(2)(3)': '(','2',')','(','3',')','=' → expect 6; actual 错误. Trace: '(' → current '0' → '('; '2' → '(2'; ')' → '(2)'; '(' → current != '0' → '(2)('; '3' → '(2)(3'; ')' → '(2)(3)'; '=' → eval \"(2)(3)\" → TypeError: (intermediate value) is not a function → catch → 错误. Yes.\n- 'e','2','=' → 2e = 5.43656365691809; actual \"2.7182818284590452\"→ parse 2.718281828459045. Add as another implicit case maybe.\n- '2','e','=' → \"22.718281828459045\"? Wait: '2' then 'e' → current '2e' → e replacement \"2.718281828459045\" → \"22.718281828459045\" → 22.718281828459045. Good test for implicit multiplication with constant: expect 5.4365636569.\n\nThat's plenty for R4.1.\n\nAlso for R4.1, maybe test that explicit multiplication gives the correct control value: '2','×','π','=' → 6.2831853072. Control group. And '2','×','(','3','+','1',')','=' → 8, '2','×','sin','3','0',')','=' → 1, '5','×','√','9',')','=' → 15. These control tests should pass, demonstrating parsing vs calculation.\n\nHmm wait: '5','×','√','9',')' → \"5 × sqrt(9)\" → replacement: ' * ' remains, sqrt(9)→3 → \"5 * 3\" → 15. Good.\n\nAlso control for pi: '2','×','π','=' → current \"2 × π\" → constant replacement → \"2 × 3.141592653589793\" → then calculate replaced × earlier: expression replaced × → * before evaluateFunction? In calculate: expression = replace × → *, then evaluateExpression → evaluateFunction replaces π. Good → 6.283185307179586 → formatResult → 6.2831853072.\n\nNow, another R2.2 sub-case: after result, press operator and use different operator types (e.g. '-' or '×'): '6','×','7','=' → 42; then '÷','6','=' → expect 7, actual? Press '÷': history='42 ÷ ', current='42'. Press '6' → '426'. '=' → 426. Good.\n\nAnother variant of R2.2: pressing operator after '=' then immediately another '='? Edge.\n\nAlso test R2.2 with a multi-token new operand, e.g. after result press '+', then '1','0','='? '5' → '+' → current '5' → '1' → '51' → '0' → '510' → = 510. Expect 15. Note.\n\nAlso, maybe test whether the requirement R2.2 also implies after result pressing operator shows something sane. We'll record.\n\nNow let's consider a subtlety: does pressing an operator after a result at least keep a proper history so subsequent eval works? No.\n\nAnother R2.4 test: result '5' then '=' gives 5; then '=' again 5. And history remains '5'. Fine.\n\nLet me also test a decimal result: '1','÷','4','=' → 0.25; '=' → 0.25. Fine.\n\nNow, what about R2.4 with scientific-notation result negative small: '1','⌫'... let's do 2 ÷ 100000000000 = 2e-11 → toExponential(6) \"2.000000e-11\" → '=' again → \"2.000000\" + e replaced... \"2.0000002.718281828459045-11\" → wait: \"2.000000e-11\".replace(/e/g,'2.718281828459045') = \"2.0000002.718281828459045-11\" → eval: \"2.0000002.718281828459045-11\" → syntax error? \"2.0000002.718281828459045\" — that's two dots in a number: 2.0000002.718... → SyntaxError → 错误. Yes.\n\nLet me pick 1 ÷ 100000000000: buttons: '1','÷','1', then nine zeros? 1e11 = 100000000000 (1 followed by 11 zeros). Math.abs(1e-11) < 1e-10 → exponential. Simpler: use '2','x^y','-','4','0'? minus not supported as unary? '-' after operator: inputOperator('-') → current \"2 ^ - 40\" → eval \"2 ** - 40\" = 9.09e-13. Hmm, \"- 40\" with space → \"2 ** - 40\" → in JS, `2 ** - 40` is valid? `- 40` unary minus applied: `2 ** -40` → valid in JS (exponent can be unary). Actually `2 ** -40` is allowed. So \"2 ** - 40\" → 9.094947e-13 → formatResult → exponential. But wait — is that in scope for R2.4? It's fine but relies on negative exponent.\n\nSimpler: 1 ÷ 3 = 0.333… no exponential. Use 1 ÷ 1000000000000? Let's just do '1','÷','1','0','0','0','0','0','0','0','0','0','0','0' (1e11 → 11 zeros) — careful counting zeros in test code. Alternatively '2','x^y','1','0','0','=' → 2^100 = 1.2676506e+30. That's easy: '2','x^y','1','0','0','=' → \"2 ** 100\" → 1.2676506002282294e+30 → formatResult → abs > 1e15 → toExponential(6) → \"1.267651e+30\". Then '=' again → error. \n\nNow let me also verify: \"1.267651e+30\" → e replaced → \"1.2676512.718281828459045+30\" → syntax error → 错误. Yes.\n\nAlso, check that pressing '=' on \"1.267651e+30\" happens within 2s; state read immediately after click is fine.\n\nAnother R2.4 aspect: after first '=', isNewCalculation = true; pressing '=' again re-evaluates current. For results like \"0.3\" it's fine. So the only defect is scientific notation.\n\nWait — also a case: result could contain 'E'? No.\n\nWhat about a result that's an integer but large: e.g. 999999999999999 (1e15-ish): Math.abs > 1e15 → exponential for exactly 1e15? `999999 × 1000000` = 999999000000000 < 1e15 → plain string \"999999000000000\" → fine. Press '=' → same.\n\nOK.\n\nNow also consider toFixed(10) trimming for numbers like 2/3: 0.6666666666666666 → toFixed(10) = \"0.6666666667\" → parseFloat → 0.6666666667 → press '=' → same. Fine.\n\nNow, is there any R2.1 defect I'm missing? Let's think about operator precedence with implicit stuff — no.\n\nHmm, what about `2 + 3 × 4` where user presses '×' — inputOperator('*') adds ' * '. Fine.\n\nWhat about the scenario where the user starts with a negative via '-' at the beginning? R5, out of scope.\n\nLet's check one more R2.3: parentheses around a negative? no.\n\nWhat about R2.3 pairing: press ')' when there's no '('? current \"2)\" → 错误. That's error handling, arguably R9.1. Skip.\n\nWhat about R2.3: \"括号可以改变优先级\" — test '(2+3)×4' = 20 ✓; and '2+3×4' = 14 ✓.\n\nAlso maybe test '(2+3)^2' → \"(2 + 3) ^ 2\" → 25 ✓.\n\nLet me also test nested parens with division: '((10-2)÷(2+2))' → 2. Current \"((10 - 2) ÷ (2 + 2))\" → 2. ✓\n\nNow, another possible issue: does `inputOperator('(')` after a digit but with a space work? current \"2 + \" then '(' → current \"2 + (\" ✓.\n\nAlright. Also test whether typing \"3×(2+1)\" gives 9 ✓.\n\nNow the R2.2 defect: is there any chance the requirement is satisfied? Definitely not.\n\nLet me also check the \"结果再次按等号的稳定性\" for results that include 'e' constant issue — covered.\n\nAdditional R2.4 check: press '=' twice after a scientific result repeatedly. Covered.\n\nNow let me write the test file with ~20 tests.\n\nLet me carefully write helper functions for approximate comparison.\n\nTest list:\n\n1. `R2.1 乘除优先于加减：2+3×4=14`\n   clicks: '2','+','3','×','4','=' → expect '14'.\n2. `R2.1 括号改变优先级：(2+3)×4=20` → '20'.\n3. `R2.1 除法与减法左结合：10-4-3=3 与 8÷4÷2=1`\n   Two separate? Each test opens fresh page. Do first in one test: '1','0','-','4','-','3','=' → 3. Then AC, '8','÷','4','÷','2','=' → 1. Use AC between.\n   Careful: '10' typed as '1','0' → current '10' ✓.\n4. `R2.1 幂运算右结合且优先于乘除：2^3^2=512 与 2×3^2=18`\n   first: '2','x^y','3','x^y','2','=' → 512. Then AC, '2','×','3','x^y','2','=' → 18.\n   Check '2 × 3 ^ 2' → \"2 * 3 ** 2\" = 18 ✓.\n5. `R2.1 幂运算优先于加法：2+3^2=11` — merges? Add to test 4 maybe. Keep separate small tests fine.\n6. `R2.3 嵌套括号：2×(3+(4+1))=16`? Let's compute: 3+(4+1)=8 → 2*8=16. Clicks: '2','×','(','3','+','(','4','+','1',')',')','=' → \"2 × (3 + (4 + 1))\" → 16.\n7. `R2.3 嵌套括号与除法：((10-2)÷(2+2))=2`\n8. `R2.3 括号与幂：(2+3)^2=25`\n9. `R2.2 连续运算：2+3= 得5，再 +4= 应为9`\n10. `R2.2 连续运算（乘法后除法）：6×7= 得42，再 ÷6= 应为7`\n11. `R2.2 连续运算多位数操作数：2+3= 后 +10= 应为15`\n12. `R2.2 连续运算（先乘再加）`? maybe enough. Add one: after result press '×' then '2' '=' expect double. e.g. 2+3=5, '×','2','=' expect 10. That's a nice extra.\n13. `R2.4 结果再次按等号保持不变：2+3= 后连续按 =`\n14. `R2.4 小数结果再次按等号不变：1÷4=0.25 后 =`\n15. `R2.4 科学计数法结果再次按等号保持：2^100`\n16. `R2.4 科学计数法结果多次按等号`: maybe merge into 15 with loop of 3 presses recording each.\n17. `R4.1 隐式乘法 2π`\n18. `R4.1 隐式乘法 2(3+1)`\n19. `R4.1 隐式乘法 2sin(30)`\n20. `R4.1 隐式乘法 5√9`\n21. `R4.1 隐式乘法 (2)(3)`\n22. `R4.1 隐式乘法 π2 或 e2`\n23. `R4.1 对照组：显式乘法 2×π`\n24. `R4.1 对照组：显式乘法 2×(3+1)`\n25. `R4.1 对照组：显式乘法 2×sin(30)`\n26. `R4.1 对照组：显式乘法 5×√9`\n\nControl groups might be combined into one test each for pass/fail diagnosis. Let's keep them separate-ish but it's fine.\n\nTotal under 40. Good.\n\nFor sin(30): mode default 角度模式. Test '2','sin','3','0',')','=' → expect 1.\n\nCareful: function button label is 'sin'. h.click('sin').\n\nFor √: label '√'. clicks: '5','√','9',')','='.\n\nLet's verify the current strings:\n- '5','√' → inputFunction('sqrt') → current '5' not new → current '5sqrt(' → '9' → '5sqrt(9' → ')' → '5sqrt(9)' → evaluateFunction: sqrt regex `sqrt\\(([^)]+)\\)` matches \"sqrt(9)\" group \"9\" → eval 9 → 3 → \"53\" → eval 53 → 53. Display \"53\". Expected 15.\n\n- '2','sin','30',')' → \"2sin(30)\" → sin regex matches \"sin(30)\" group \"30\" → Math.sin(toRadians(30)) = 0.49999999999999994 → \"2\" + that string → \"20.49999999999999994\" → hmm wait: \"0.49999999999999994\" — that's the string of 0.49999999999999994, which is 0.5 - 5.55e-17, yes. So concatenation \"20.49999999999999994\" → JS parses to 20.5. Then formatResult: 20.5 → \"20.5\". So displayed actual \"20.5\". Let me not assert; just record and assert approx equal to 1 (which will fail).\n\n- '2','(','3','+','1',')','=' → \"2(3 + 1)\" → evaluateFunction: no functions; replace ^ none; Function(\"return (2(3 + 1))\") → TypeError: 2 is not a function. Catch in evaluateExpression → throw → calculate catch → current '错误'. Good.\n\n- 'π','2','=' → \"π2\" → replace π → \"3.1415926535897932\" → parse → 3.141592653589793 → formatResult: str \"3.141592653589793\" decimals 15 → toFixed(10) → \"3.1415926536\". So actual \"3.1415926536\".\n\n- 'e','2','=' → \"e2\" → \"2.7182818284590452\" → 2.718281828459045 → formatted \"2.7182818285\"? Let's see: str = \"2.718281828459045\" → decimals 15 → toFixed(10) \"2.7182818285\" → parseFloat → 2.7182818285 → toString \"2.7182818285\". Expected 5.4365636569.\n\n- '(2)(3)': error.\n\n- '2','e','=' → \"2e\" → \"22.718281828459045\" → 22.718281828459045 → decimals 15 → toFixed(10) \"22.7182818285\" → 22.7182818285.\n\n- Control '2','×','π','=' → \"2 × π\" → \"2 * 3.141592653589793\" → 6.283185307179586 → \"6.2831853072\".\n\n- Control '2','×','sin','3','0',')','=' → \"2 * sin(30)\" → sin replaced → \"2 * 0.49999999999999994\" → 0.9999999999999999 → formatResult: str \"0.9999999999999999\" decimals 16 → toFixed(10) = \"1.0000000000\" → parseFloat → 1 → \"1\". So displays \"1\". \n\n- Control '5','×','√','9',')','=' → \"5 * sqrt(9)\" → \"5 * 3\" → 15 ✓.\n\n- Control '2','×','(','3','+','1',')','=' → 8 ✓.\n\nNow for the R2.2 test after result: pressing '+' then '4' → current becomes '54'. Then '=' → 54. Expect 9.\n\nTest 12: '2','+','3','=' → 5; '×','2','=' → current '52' → 52; expect 10.\n\nNow let's think about whether pressing operator after '=' might leave current as '5' and display does show '5' — yes.\n\nAlso, R2.2: maybe the intended semantic with the requirement is \"不得把新操作数与旧结果拼接成一个新的数字\" — exactly what happens.\n\nNow R2.4 tests:\n\nTest: '2','+','3','=' → '5'; press '=' three times, expect '5' each time. Also record history.\n\nHmm, does history change to \"5\"? Yes, history = current each time = \"5\". That's arguably fine.\n\nTest: '1','÷','4','=' → '0.25' → '=' → '0.25'.\n\nTest: '2','x^y','1','0','0','=' → '1.267651e+30'; press '=' → expect same; actual '错误'. Record. Also press '=' again → after error, setTimeout clearAll 2s — but pressing '=' again on '错误': calculate → history='错误', expression '错误' → eval error → '错误'. So stays 错误. Record.\n\nCareful: pressing '=' sets a 2s timer each time; our test reads state right away. Fine. But wait: does the auto clearAll affect our assertions? We should read state immediately after clicking, which is fine.\n\nAlso for small-number scientific: '1','÷','2','x^y','4','0'? Hmm, precedence: \"1 ÷ 2 ^ 40\" = 1/1099511627776 = 9.094947e-13 → exponential. Let's do simpler: '2','x^y','-','4','0','=' → \"2 ^ - 40\" → \"2 ** - 40\" = 9.094947017729282e-13 → exponential \"9.094947e-13\" → press '=' → e replaced → error. But this involves unary minus after operator (R5). Fine but maybe better avoid. Let's use '1','÷','1','0','0','0','0','0','0','0','0','0','0','0' — count zeros: 1e11 requires 11 zeros. Let me instead do 4 ÷ 1000000 = 4e-6 — not < 1e-10. Need 1e-11: 1 ÷ 100000000000. Zeros: 11. Writing '1','0'×11 — I'll just write the array literally with 11 '0's carefully. Or use two-step: compute 1÷10 = 0.1 then... no, consecutive op broken.\n\nAlternative: '1','÷','1','0','x^y','1','1' → \"1 ÷ 10 ^ 11\" = 1e-11 ✓. Nice: since ^ has higher precedence, \"1 / 10 ** 11\" = 1e-11 < 1e-10 → exponential \"1.000000e-11\". Then '=' → error. Good, use that.\n\nLet me now double check formatResult for 1e-11: Math.abs(1e-11) < 1e-10 && !== 0 → toExponential(6) = \"1.000000e-11\". ✓\n\nNow, one more consideration: R2.4 might also be tested with '=' pressed right after scientific result — we did.\n\nLet's also check R2.1 edge: \"2 + 3 × 4 =\" gives 14 — let me confirm evaluate: expression \"2 + 3 * 4\" → Function → 14 ✓.\n\nNow also check something about `^` with the token ' ^ ' and spaces: \"2 ^ 3\" → \"2 ** 3\" ✓ (replace /\\^/g with '**').\n\nNow potential extra R2.1 defect: `10 - 4 - 3` = 3 ✓ (JS left-assoc).\n\nAlso check \"1 ÷ 2 × 4\": \"1 / 2 * 4\" = 2 ✓.\n\nWrite tests.\n\nHelper:\n```js\nconst assert = require('node:assert/strict');\n\nfunction approx(actual, expected, tol = 1e-6) {\n  // parse actual display (may be exponential or Chinese)\n  const v = Number(actual);\n  return Number.isFinite(v) && Math.abs(v - expected) <= tol * Math.max(1, Math.abs(expected));\n}\n```\n\nNote display strings like \"6.2831853072\" → Number works.\n\nFor expected 2π = 6.283185307179586, tolerance 1e-6 relative.\n\nNow write tests, each with h.note observations.\n\nLet me write out the code.\n\n```js\nconst assert = require('node:assert/strict');\n\nasync function stateOf(h, label) {\n  const s = await h.state();\n  h.note(label, s);\n  return s;\n}\n\nfunction num(s) { return Number(String(s).trim()); }\n\nmodule.exports = [\n  {\n    name: 'R2.1 乘法优先于加法：2+3×4 应为 14',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '14');\n    },\n  },\n  ...\n];\n```\n\nCareful: h.clickMany for 'x^y' works since label exact text 'x^y'.\n\nNow the R2.2 tests: I need to click stepwise and note intermediate states.\n\nLet me write:\n\n```js\n  {\n    name: 'R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      const first = await h.state();\n      h.note('after-first-equals', first);\n      assert.equal(first.current, '5');\n      await h.click('+');\n      const afterOp = await h.state();\n      h.note('after-plus', afterOp);\n      await h.click('4');\n      const afterOperand = await h.state();\n      h.note('after-new-operand', afterOperand);\n      await h.click('=');\n      const s = await h.state();\n      h.note('final-state', s);\n      assert.equal(s.current, '9');\n    },\n  },\n```\n\nGood. Control: should be noted.\n\nFor R2.4 scientific:\n\n```js\n  {\n    name: 'R2.4 科学计数法结果再次按等号应保持不变（2^100）',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '1', '0', '0', '=']);\n      const first = await h.state();\n      h.note('after-first-equals', first);\n      assert.equal(first.current, '1.267651e+30');\n      await h.click('=');\n      const second = await h.state();\n      h.note('after-second-equals', second);\n      assert.equal(second.current, first.current);\n    },\n  },\n```\n\nWait — should I assert the exact formatted value '1.267651e+30'? formatResult: Math.abs(1.2676506002282294e30) > 1e15 → toExponential(6) → \"1.267651e+30\". Yes.\n\nBut being cautious, maybe assert it matches /^1\\.26765\\de\\+30$/ — fine, use regex to be safe. I'll use assert.match(first.current, /^1\\.267651e\\+30$/).\n\nHmm, if the first assert fails, the test fails anyway. That's OK but it may be a spurious failure if formatting differs. Let me instead assert loosely: first.current is exponential-ish, then focus on second. Actually if first display differs, the defect report... Let me just note both and assert `second.current === first.current`. And also note whether first is a numeric. I'll assert first.current is not '错误' but keep loose with a check that it parses and > 1e29.\n\nSimpler: assert that Number(first.current) is close to 2**100, then assert second equals first.\n\nNow for the small-number test similar.\n\nNow the implicit multiplication tests, with tolerance assertions:\n\n```js\n  {\n    name: 'R4.1 隐式乘法 2π 应等于 2×π',\n    run: async (h) => {\n      await h.clickMany(['2', 'π', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      const v = num(s.current);\n      assert.ok(Number.isFinite(v), '结果应为数值：' + s.current);\n      assert.ok(Math.abs(v - 2 * Math.PI) < 1e-6, '2π 期望约 6.283185307，实际 ' + s.current);\n    },\n  },\n```\n\nGood.\n\nFor '2(3+1)':\n```js\n      await h.clickMany(['2', '(', '3', '+', '1', ')', '=']);\n```\nExpected 8.\n\nFor '2sin(30)':\n```js\n      await h.clickMany(['2', 'sin', '3', '0', ')', '=']);\n```\nexpected 1.\n\nFor '5√9':\n```js\n      await h.clickMany(['5', '√', '9', ')', '=']);\n```\nexpected 15.\n\nFor '(2)(3)':\n```js\n      await h.clickMany(['(', '2', ')', '(', '3', ')', '=']);\n```\nexpected 6.\n\nFor 'π2':\n```js\n      await h.clickMany(['π', '2', '=']);\n```\nexpected 2π.\n\nFor 'e2':\n```js\n      await h.clickMany(['e', '2', '=']);\n```\nexpected 2e = 5.43656365691809.\n\nAlso maybe '(2+1)3': '(', '2', '+', '1', ')', '3', '=' → expect 9. Add.\n\nControls:\n```js\n  {\n    name: 'R4.1 对照组：显式乘法 2×(3+1)=8',\n    ...\n      await h.clickMany(['2', '×', '(', '3', '+', '1', ')', '=']);\n      assert.equal(s.current, '8');\n  },\n```\nAnd 2×sin(30) → '1'; 5×√9 → '15'; 2×π → '6.2831853072' (use tolerance).\n\nAlso add implicit multiplication with function and parens? enough.\n\nShould I also test '2(3)' simple? '2','(','3',')','=' → \"2(3)\" → TypeError → 错误. Similar to (2)(3). Include? Maybe as part of the 2(3+1) report. I'll include a separate test for '2(3)' to strengthen? Eh, optional. I'll include '2(3)' as it's the minimal case.\n\nLet me count tests:\n1. R2.1 2+3×4\n2. R2.1 (2+3)×4\n3. R2.1 10-4-3 / 8÷4÷2 (two calcs, one test)\n4. R2.1 2^3^2 / 2×3^2 (two)\n5. R2.1 1÷2×4 (left assoc) — maybe merge in test 3? I'll have test 3 do 10-4-3=3, then AC, 8÷4÷2=1; and test 5 do 1÷2×4=2 and 2+3^2=11. Fine.\n6. R2.3 nested 2×(3+(4+1))\n7. R2.3 ((10-2)÷(2+2))\n8. R2.3 (2+3)^2\n9. R2.2 加\n10. R2.2 除\n11. R2.2 多位数\n12. R2.2 乘\n13. R2.4 整数结果\n14. R2.4 小数结果\n15. R2.4 大数科学计数法\n16. R2.4 小数科学计数法\n17. R4.1 2π\n18. R4.1 2(3+1)\n19. R4.1 2(3)\n20. R4.1 2sin(30)\n21. R4.1 5√9\n22. R4.1 (2)(3)\n23. R4.1 π2\n24. R4.1 e2\n25. R4.1 (2+1)3\n26. 对照 2×π\n27. 对照 2×(3+1)\n28. 对照 2×sin(30)\n29. 对照 5×√9\n\n29 tests. Good.\n\nWait, careful with test 3 using AC between: clicking AC resets.\n\nTest 3 details:\n```js\nawait h.clickMany(['1','0','-','4','-','3','=']);\nlet s = await h.state(); h.note('10-4-3', s);\nassert.equal(s.current, '3');\nawait h.click('AC');\nawait h.clickMany(['8','÷','4','÷','2','=']);\ns = await h.state(); h.note('8÷4÷2', s);\nassert.equal(s.current, '1');\n```\n\nNote '10-4-3': clicks '1','0','-','4','-','3' → current \"10 - 4 - 3\" ✓.\n\nNow, R2.1: is there any chance the display shows something else? No.\n\nTest 4:\n'2','x^y','3','x^y','2','=' → \"2 ^ 3 ^ 2\" → \"2 ** 3 ** 2\" = 512 ✓.\nThen AC, '2','×','3','x^y','2','=' → \"2 × 3 ^ 2\" → \"2 * 3 ** 2\" = 18 ✓.\n\nTest 5: '1','÷','2','×','4','=' → \"1 / 2 * 4\" = 2 ✓. Then AC, '2','+','3','x^y','2','=' → 11 ✓.\n\nTest 6: '2','×','(','3','+','(','4','+','1',')',')','=' → \"2 × (3 + (4 + 1))\" → 16 ✓.\nLet me verify inputOperator('(') when current ends with '(' after '+': current \"2 × (3 + \" then '(' → current !== '0' → append → \"2 × (3 + (\" ✓.\n\nTest 7: '(', '(', '1','0','-','2',')','÷','(','2','+','2',')',')','=' → \"((10 - 2) ÷ (2 + 2))\" → 2 ✓.\nFirst '(': current '0' → '(' ✓. Second '(': current '(' (not '0') → \"((\" ✓.\n\nTest 8: '(', '2','+','3',')','x^y','2','=' → \"(2 + 3) ^ 2\" → 25 ✓.\n\nTest 13 R2.4 int: '2','+','3','=' → 5; '=' → note; '=' → note; final assert '5'. If the second equals fails we assert both. I'll assert after each and note.\n\nCareful: if second equals produces 错误, the test fails at first assert — fine, evidence noted.\n\nTest 14: '1','÷','4','=' → '0.25'; '=' → '0.25'.\n\nTest 16: '1','÷','1','0','x^y','1','1','=' → \"1 ÷ 10 ^ 11\" → \"1 / 10 ** 11\" = 1e-11 → \"1.000000e-11\". Then '=' → error.\n\nLet me double-check the parse: \"1 / 10 ** 11\" = 1 / 1e11 = 1e-11 ✓. formatResult: Math.abs(1e-11) < 1e-10 → toExponential(6) → \"1.000000e-11\" ✓.\n\nAlso careful: `1e-11` computed as 1/10**11 might be exactly 1e-11 in double? 10**11 = 100000000000 exactly representable, 1/1e11 = 1e-11 exactly? 1e-11 isn't exact but the double nearest. Math.abs < 1e-10 → yes → toExponential(6) gives \"1.000000e-11\".\n\nNow, one concern: after the first '=', isNewCalculation = true; then '=' again. In test 16, second '=' → expression \"1.000000e-11\" → e replaced → \"1.0000002.718281828459045-11\" → syntax error → '错误'. ✓\n\nNow write the assertions for these R2.4 scientific tests: assert second equals first (expected behavior). I'll also assert first is numeric-ish.\n\nNow let's also double check test 15: \"2 ^ 100\": 2**100 = 1.2676506002282294e+30 ✓ > 1e15 → \"1.267651e+30\".\n\nPressing '=' again: \"1.267651e+30\" → e→2.718... → \"1.2676512.718281828459045+30\" → SyntaxError → '错误' ✓.\n\nNow, the report/defects:\n\nDefect 1 (R2.2): After '=', pressing operator + new operand concatenates new operand onto the old result. Evidence: tests named exactly.\n\nDefect 2 (R4.1): 2π → 23.1415926536 (constant concatenated as digits).\nMaybe split R4.1 defects by case type:\n- 数字+常数 (2π, π2, e2): concatenation into one number.\n- 数字+(...) → SyntaxError 错误 (2(3+1), 2(3), (2)(3), (2+1)3).\n- 数字+函数 (2sin(30)) → concatenated digits giving 20.5.\n- 数字+√ (5√9) → 53.\n\nI'd report maybe 3-4 defects for R4.1:\n(a) 常数隐式乘法（2π、π2、e2）被当成数字拼接 → 错误结果\n(b) 数字/括号与括号相邻（2(3+1)、(2)(3)）→ 计算错误\"错误\"\n(c) 数字与函数/根号相邻（2sin(30)、5√9）→ 函数结果与数字拼接成新数字\n\nAlso is (2)(3) same as (b). yes.\n\nDefect 3 (R2.4): scientific notation result re-'=' → 错误 instead of keeping result. Evidence: the two tests.\n\nDefect 4 (R2.2)... Also maybe a defect that after = pressing operator, display shows stale old result until new digit typed and history has \"5 + \" — that's part of defect 1.\n\nAre there any R2.1 or R2.3 defects? Let me think harder since tests should be designed to catch. Consider whether all R2.1 tests pass under implementation:\n\n- '2+3×4' ✓\n- '(2+3)×4' ✓\n- '10-4-3' ✓\n- '8÷4÷2' ✓\n- '2^3^2' ✓\n- '2×3^2' ✓\n- '1÷2×4' ✓\n- '2+3^2' ✓\n- nested parens ✓\n- parens with power ✓\n\nHmm, and R2.3 \"括号应正确配对\": consider `2+(3×4` → error → which is expected (R9.1). Not a defect.\n\nWhat about a possible R2.3 issue: `inputOperator('(')` after a result (isNewCalculation true) sets current = '(' — losing result; that's more R2.2-ish. E.g. 2+3= then '(' ... eh, requirement R2.2 mentions operator; ambiguous. Skip reporting; but I could add a test? It's borderline; maybe include as observation only without a defect. I'll skip to stay focused.\n\nOne more consideration for R2.1: does the calculator handle `e` inside function replacement fine... yes.\n\nWhat about division by zero → 错误 (R9.1). Out of scope.\n\nWhat about a subtle R2.1 issue in the constant replacement: 'e' replacement after π? Fine.\n\nHmm, wait. A potential R2.1 issue: `π` replaced with Math.PI.toString() which is \"3.141592653589793\" — fine.\n\nOK so no R2.1/R2.3 defects. My tests should pass for these; that's fine and provides the control evidence that parsing for explicit ops works, isolating implicit-multiplication defects.\n\nLet me reconsider one thing: is `2 + 3 × 4` really 14 in code? Yes.\n\nNow also consider a possible issue in R2.4 with results that are integers but repeated '=' ... fine.\n\nHmm, one more R2.4 thought: what if the result is something like \"0\" ... fine.\n\nAnother possible R2.4 scenario: after result, pressing '=' where current is exponential from previous calc but between them... covered.\n\nLet's also double check whether the first '=' on 2^100 could give something different because formatResult... `result.toString()` not used since > 1e15.\n\nNow write the final test code carefully.\n\nOne thing: h.click for 'x^y' — the tool says \"可点击 AC、CE、⌫、n!、|x|、x^y 等全部按钮\", so 'x^y' works.\n\nh.click('sin'), '√' work.\n\nLet me write the code now.\n\n```js\nconst assert = require('node:assert/strict');\n\nfunction num(text) {\n  const v = Number(String(text).trim());\n  return v;\n}\n\nfunction near(actualText, expected, rel = 1e-6) {\n  const v = num(actualText);\n  if (!Number.isFinite(v)) return false;\n  return Math.abs(v - expected) <= rel * Math.max(1, Math.abs(expected));\n}\n```\n\nCareful: for 6.2831853072 vs 2π = 6.283185307179586: diff ≈ 2e-11, rel tolerance 1e-6*6.28 fine.\n\nFor 53 vs 15: false ✓.\n\nFor \"错误\": Number(\"错误\") = NaN → false ✓.\n\nNow each test with h.note.\n\nAlso I should add a note in the implicit tests recording the control expectation.\n\nLet me write everything.\n\nTest names must be unique; I'll prefix with clause.\n\nFinal code:\n\n```js\nconst assert = require('node:assert/strict');\n\nconst TWO_PI = 2 * Math.PI;\nconst TWO_E = 2 * Math.E;\n\nfunction near(text, expected, rel = 1e-6) {\n  const v = Number(String(text).trim());\n  if (!Number.isFinite(v)) return false;\n  return Math.abs(v - expected) <= rel * Math.max(1, Math.abs(expected));\n}\n\nmodule.exports = [\n  // ---------- R2.1 运算优先级与结合性 ----------\n  {\n    name: 'R2.1 乘法优先于加法：2+3×4 应为 14',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '14');\n    },\n  },\n  {\n    name: 'R2.1 括号改变优先级：(2+3)×4 应为 20',\n    run: async (h) => {\n      await h.clickMany(['(', '2', '+', '3', ')', '×', '4', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '20');\n    },\n  },\n  {\n    name: 'R2.1 减法与除法左结合：10-4-3=3 且 8÷4÷2=1',\n    run: async (h) => {\n      await h.clickMany(['1', '0', '-', '4', '-', '3', '=']);\n      let s = await h.state();\n      h.note('10-4-3', s);\n      assert.equal(s.current, '3');\n      await h.click('AC');\n      await h.clickMany(['8', '÷', '4', '÷', '2', '=']);\n      s = await h.state();\n      h.note('8÷4÷2', s);\n      assert.equal(s.current, '1');\n    },\n  },\n  {\n    name: 'R2.1 幂运算右结合且优先于乘除：2^3^2=512 且 2×3^2=18',\n    run: async (h) => {\n      await h.clickMany(['2', 'x^y', '3', 'x^y', '2', '=']);\n      let s = await h.state();\n      h.note('2^3^2', s);\n      assert.equal(s.current, '512');\n      await h.click('AC');\n      await h.clickMany(['2', '×', '3', 'x^y', '2', '=']);\n      s = await h.state();\n      h.note('2×3^2', s);\n      assert.equal(s.current, '18');\n    },\n  },\n  {\n    name: 'R2.1 同级运算混合：1÷2×4=2 且 2+3^2=11',\n    ...\n  },\n  ...\n```\n\nNow for R2.3 tests, R2.2 tests, R2.4 tests, R4.1 tests.\n\nLet me write all out in the final submit.\n\nFor the R2.2 test details, I'll record intermediate states.\n\nNote: in R2.2 test, after clicking '+', state.current should still '5' and history '5 + '. Then after clicking '4', current '54'. Then '=' → '54'.\n\nAssert final '9'.\n\nR2.4 test 13:\n```js\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await h.state();\n      h.note('after-first-equals', s);\n      assert.equal(s.current, '5');\n      for (let i = 1; i <= 3; i++) {\n        await h.click('=');\n        s = await h.state();\n        h.note('after-extra-equals-' + i, s);\n        assert.equal(s.current, '5');\n      }\n```\n\nWait: if the implementation stayed ok, history becomes '5' each time. Fine.\n\nR2.4 test 14: '1','÷','4','=' → '0.25'; then '=' twice.\n\nR2.4 test 15 (big): as described.\n\nR2.4 test 16 (small): as described.\n\nNow for implicit tests, add notes about expected value.\n\nAlright, also consider that formatResult for 0.25 → \"0.25\" ✓.\n\nWrite final.\n\nAlso, in defect report steps must be concrete.\n\nDefects:\n\n1. title: 'R2.2 连续运算：按等号后再按运算符，新操作数被拼接到旧结果上形成新数字'\n   requirement: 'R2.2'\n   steps: '点击 2、+、3、= 得到 5；随后点击 +、4、=。'\n   expected: '应以上一次结果 5 为左操作数继续计算，最终显示 9。'\n   actual: '按 + 后 history 显示 \"5 + \"，但 current 仍为 5；再点击 4 后 current 变为 \"54\"，最终按 = 显示 54（旧结果 5 与新操作数 4 被拼接成 54）。'\n   evidence: ['R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9', 'R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10', 'R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7', 'R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15']\n\nLet me make sure these test names exist exactly. I'll define:\n- 'R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9'\n- 'R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10'\n- 'R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7'\n- 'R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15'\n\nFor the 除法 test: 6×7= → 42; then ÷ 6 = → trace: press '÷': isNewCalculation true → history '42 ÷ ', current '42'; press '6' → '426'; '=' → 426. Expected 7.\n\nFor 多位数: after 5, press '+', then '1' → '51', '0' → '510', '=' → 510. Expected 15.\n\n2. title: 'R4.1 数字与常数（π/e）相邻未按乘法处理，而是被拼成一个数字'\n   requirement 'R4.1'\n   steps: '点击 2、π、=；另测点击 π、2、= 与 e、2、=。'\n   expected: '2π 应按乘法求值约 6.283185307（π2 约 6.283185307，e2 约 5.436563657）。'\n   actual: '2π 显示 23.1415926536；π2 显示 3.1415926536；e2 显示 2.7182818285，即常数被替换为数字后与相邻数字直接拼接成一个数。'\n   evidence: ['R4.1 隐式乘法 2π 应等于 2×π', 'R4.1 隐式乘法 π2 应等于 2×π', 'R4.1 隐式乘法 e2 应等于 2×e']\n\nWait: π2 would be 2π? No — π2 means π*2 = 6.283. I wrote expected 'π2 约 6.283185307' ✓.\n\n3. title: 'R4.1 数字与带括号表达式相邻（2(3+1)）未按乘法处理，直接报\"错误\"'\n   steps: '点击 2、(、3、+、1、)、=；另测 2、(、3、)、= 与 (、2、)、(、3、)、=。'\n   expected: '2(3+1)=8；2(3)=6；(2)(3)=6。'\n   actual: '三种表达式均显示\"错误\"（表达式被直接送入 JS 求值，2(3+1) 被解析为函数调用）。'\n   evidence: ['R4.1 隐式乘法 2(3+1) 应为 8', 'R4.1 隐式乘法 2(3) 应为 6', 'R4.1 隐式乘法 (2)(3) 应为 6', 'R4.1 隐式乘法 (2+1)3 应为 9']\n\nHmm: for (2+1)3 the actual would be error too (\"(2 + 1)3\" → SyntaxError). Include in same defect but mention.\n\nActually let me separate: '数字与括号相邻' vs '括号与数字相邻' — probably same root cause; one defect covers both, evidence lists all. Fine.\n\n4. title: 'R4.1 数字与函数/根号相邻（2sin(30)、5√9）未按乘法处理，函数结果被拼接到数字尾部'\n   steps: '点击 2、sin、3、0、)、=；另测 5、√、9、)、=。'\n   expected: '2sin(30)=2×0.5=1；5√9=5×3=15（角度模式下）。'\n   actual: '2sin(30) 显示 20.5；5√9 显示 53，即 sin/sqrt 的结果被直接接在数字后面形成新数字。'\n   evidence: ['R4.1 隐式乘法 2sin(30) 应为 1（角度模式）', 'R4.1 隐式乘法 5√9 应为 15']\n\n5. title: 'R2.4 科学计数法结果再次按等号会变成\"错误\"，不能保持该结果'\n   steps: '点击 2、x^y、1、0、0、= 得到 1.267651e+30，再按 =；另测 1、÷、1、0、x^y、1、1、= 得到 1.000000e-11 后再按 =。'\n   expected: '再次按 = 应保持原结果 1.267651e+30 / 1.000000e-11 不变。'\n   actual: '再次按 = 后显示区变为\"错误\"（结果显示中的字符 e 被当作常数 e 替换为 2.718...，破坏了表达式），并在约 2 秒后自动清空。'\n   evidence: ['R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）', 'R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）']\n\nCareful about the auto-clear claim — I know from source; is it fine to mention? Yes it's an observation from source but the test notes handle it. I'll mention lightly.\n\nNow the exact test names. Let me finalize all names:\n\n1. 'R2.1 乘法优先于加法：2+3×4 应为 14'\n2. 'R2.1 括号改变优先级：(2+3)×4 应为 20'\n3. 'R2.1 减法与除法左结合：10-4-3=3 且 8÷4÷2=1'\n4. 'R2.1 幂运算右结合且优先于乘除：2^3^2=512 且 2×3^2=18'\n5. 'R2.1 同级混合与幂优先：1÷2×4=2 且 2+3^2=11'\n6. 'R2.3 嵌套括号：2×(3+(4+1)) 应为 16'\n7. 'R2.3 嵌套括号与除法：((10-2)÷(2+2)) 应为 2'\n8. 'R2.3 括号与幂：(2+3)^2 应为 25'\n9. 'R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9'\n10. 'R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10'\n11. 'R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7'\n12. 'R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15'\n13. 'R2.4 整数结果反复按等号保持不变：2+3=5 后再按 = 仍为 5'\n14. 'R2.4 小数结果反复按等号保持不变：1÷4=0.25 后再按 = 仍为 0.25'\n15. 'R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）'\n16. 'R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）'\n17. 'R4.1 隐式乘法 2π 应等于 2×π'\n18. 'R4.1 隐式乘法 π2 应等于 2×π'\n19. 'R4.1 隐式乘法 e2 应等于 2×e'\n20. 'R4.1 隐式乘法 2(3+1) 应为 8'\n21. 'R4.1 隐式乘法 2(3) 应为 6'\n22. 'R4.1 隐式乘法 (2)(3) 应为 6'\n23. 'R4.1 隐式乘法 (2+1)3 应为 9'\n24. 'R4.1 隐式乘法 2sin(30) 应为 1（角度模式）'\n25. 'R4.1 隐式乘法 5√9 应为 15'\n26. 'R4.1 对照组：显式乘法 2×π ≈ 6.283185307'\n27. 'R4.1 对照组：显式乘法 2×(3+1)=8'\n28. 'R4.1 对照组：显式乘法 2×sin(30)=1'\n29. 'R4.1 对照组：显式乘法 5×√9=15'\n\n29 tests ✓.\n\nNow write it out. Also for test 11: '6','×','7','=' → '6 × 7' → 42 ✓.\n\nFor test 10: '2','+','3','=' → 5; '×','2','=' → '52' → 52.\n\nTest 12: '2','+','3','=' → 5; '+','1','0','=' → '510'.\n\nLet me write out the file.\n\nOne more check on test 20: 2(3+1). Trace clicking '(' when current = '2': inputOperator('(') → isNewCalculation false, operator === '(' → current !== '0' and !isNewCalculation → current += '(' → \"2(\" ✓.\n\nTest 21: 2(3): '2','(','3',')','=' → \"2(3)\" → 错误 ✓.\n\nTest 23: (2+1)3: '(','2','+','1',')','3','=' → \"(2 + 1)3\" → SyntaxError → 错误 ✓.\n\nTest 22: (2)(3): \"→ (2)(3)\" → TypeError → 错误 ✓.\n\nNow writing the code text.\n\nAlso in the R2.4 big test, note `first.current` value and then assert second equal. Also record third press? Just one extra press is enough; but let's do two extra presses with note (the second will be 错误, third also 错误).\n\nCareful: pressing '=' on '错误' → calculate: history = '错误', expression '错误' → evaluateFunction: no 'e'? Wait: '错误' has no e. Then Function(\"return (错误)\") → ReferenceError → catch → '错误'. Fine.\n\nNow write.\n\nAlso note: in test 15, the auto clearAll after 2000ms; each click is fast; but if the second '=' error triggers clear at +2000ms and we then do third click within that, no issue since we already read state. Total time well under 20s.\n\nFinal code assembly.",
+        "tool_calls": [
+          {
+            "index": 0,
+            "id": "call_00_EnDTc5fJiMt9uEDYbTnG0500",
+            "type": "function",
+            "function": {
+              "name": "submit",
+              "arguments": "{\"tests_code\": \"const assert = require('node:assert/strict');\\n\\nconst TWO_PI = 2 * Math.PI; // 6.283185307179586\\nconst TWO_E = 2 * Math.E;   // 5.43656365691809\\n\\nfunction toNum(text) {\\n  return Number(String(text).trim());\\n}\\n\\n// 允许显示层小数截断带来的相对误差\\nfunction near(text, expected, rel = 1e-6) {\\n  const v = toNum(text);\\n  if (!Number.isFinite(v)) return false;\\n  return Math.abs(v - expected) <= rel * Math.max(1, Math.abs(expected));\\n}\\n\\nmodule.exports = [\\n  // ==================== R2.1 优先级与结合性 ====================\\n  {\\n    name: 'R2.1 乘法优先于加法：2+3×4 应为 14',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '×', '4', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '14');\\n    },\\n  },\\n  {\\n    name: 'R2.1 括号改变优先级：(2+3)×4 应为 20',\\n    run: async (h) => {\\n      await h.clickMany(['(', '2', '+', '3', ')', '×', '4', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '20');\\n    },\\n  },\\n  {\\n    name: 'R2.1 减法与除法左结合：10-4-3=3 且 8÷4÷2=1',\\n    run: async (h) => {\\n      await h.clickMany(['1', '0', '-', '4', '-', '3', '=']);\\n      let s = await h.state();\\n      h.note('10-4-3', s);\\n      assert.equal(s.current, '3');\\n      await h.click('AC');\\n      await h.clickMany(['8', '÷', '4', '÷', '2', '=']);\\n      s = await h.state();\\n      h.note('8÷4÷2', s);\\n      assert.equal(s.current, '1');\\n    },\\n  },\\n  {\\n    name: 'R2.1 幂运算右结合且优先于乘除：2^3^2=512 且 2×3^2=18',\\n    run: async (h) => {\\n      await h.clickMany(['2', 'x^y', '3', 'x^y', '2', '=']);\\n      let s = await h.state();\\n      h.note('2^3^2', s);\\n      assert.equal(s.current, '512');\\n      await h.click('AC');\\n      await h.clickMany(['2', '×', '3', 'x^y', '2', '=']);\\n      s = await h.state();\\n      h.note('2×3^2', s);\\n      assert.equal(s.current, '18');\\n    },\\n  },\\n  {\\n    name: 'R2.1 同级混合与幂优先：1÷2×4=2 且 2+3^2=11',\\n    run: async (h) => {\\n      await h.clickMany(['1', '÷', '2', '×', '4', '=']);\\n      let s = await h.state();\\n      h.note('1÷2×4', s);\\n      assert.equal(s.current, '2');\\n      await h.click('AC');\\n      await h.clickMany(['2', '+', '3', 'x^y', '2', '=']);\\n      s = await h.state();\\n      h.note('2+3^2', s);\\n      assert.equal(s.current, '11');\\n    },\\n  },\\n\\n  // ==================== R2.3 括号与嵌套 ====================\\n  {\\n    name: 'R2.3 嵌套括号：2×(3+(4+1)) 应为 16',\\n    run: async (h) => {\\n      await h.clickMany(['2', '×', '(', '3', '+', '(', '4', '+', '1', ')', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '16');\\n    },\\n  },\\n  {\\n    name: 'R2.3 嵌套括号与除法：((10-2)÷(2+2)) 应为 2',\\n    run: async (h) => {\\n      await h.clickMany(['(', '(', '1', '0', '-', '2', ')', '÷', '(', '2', '+', '2', ')', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '2');\\n    },\\n  },\\n  {\\n    name: 'R2.3 括号与幂：(2+3)^2 应为 25',\\n    run: async (h) => {\\n      await h.clickMany(['(', '2', '+', '3', ')', 'x^y', '2', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '25');\\n    },\\n  },\\n\\n  // ==================== R2.2 连续运算 ====================\\n  {\\n    name: 'R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      assert.equal(s.current, '5');\\n      await h.click('+');\\n      s = await h.state();\\n      h.note('after-plus', s);\\n      await h.click('4');\\n      s = await h.state();\\n      h.note('after-new-operand', s);\\n      await h.click('=');\\n      s = await h.state();\\n      h.note('final-state', s);\\n      assert.equal(s.current, '9');\\n    },\\n  },\\n  {\\n    name: 'R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      assert.equal(s.current, '5');\\n      await h.click('×');\\n      await h.click('2');\\n      s = await h.state();\\n      h.note('after-operator-and-operand', s);\\n      await h.click('=');\\n      s = await h.state();\\n      h.note('final-state', s);\\n      assert.equal(s.current, '10');\\n    },\\n  },\\n  {\\n    name: 'R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7',\\n    run: async (h) => {\\n      await h.clickMany(['6', '×', '7', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      assert.equal(s.current, '42');\\n      await h.click('÷');\\n      await h.click('6');\\n      s = await h.state();\\n      h.note('after-operator-and-operand', s);\\n      await h.click('=');\\n      s = await h.state();\\n      h.note('final-state', s);\\n      assert.equal(s.current, '7');\\n    },\\n  },\\n  {\\n    name: 'R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      assert.equal(s.current, '5');\\n      await h.click('+');\\n      await h.clickMany(['1', '0']);\\n      s = await h.state();\\n      h.note('after-operator-and-operand', s);\\n      await h.click('=');\\n      s = await h.state();\\n      h.note('final-state', s);\\n      assert.equal(s.current, '15');\\n    },\\n  },\\n\\n  // ==================== R2.4 结果再次按等号的稳定性 ====================\\n  {\\n    name: 'R2.4 整数结果反复按等号保持不变：2+3=5 后再按 = 仍为 5',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      assert.equal(s.current, '5');\\n      for (let i = 1; i <= 3; i++) {\\n        await h.click('=');\\n        s = await h.state();\\n        h.note('after-extra-equals-' + i, s);\\n        assert.equal(s.current, '5');\\n      }\\n    },\\n  },\\n  {\\n    name: 'R2.4 小数结果反复按等号保持不变：1÷4=0.25 后再按 = 仍为 0.25',\\n    run: async (h) => {\\n      await h.clickMany(['1', '÷', '4', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      assert.equal(s.current, '0.25');\\n      for (let i = 1; i <= 2; i++) {\\n        await h.click('=');\\n        s = await h.state();\\n        h.note('after-extra-equals-' + i, s);\\n        assert.equal(s.current, '0.25');\\n      }\\n    },\\n  },\\n  {\\n    name: 'R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）',\\n    run: async (h) => {\\n      await h.clickMany(['2', 'x^y', '1', '0', '0', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      const first = s.current;\\n      assert.ok(near(first, Math.pow(2, 100), 1e-4), '首次结果应约为 2^100，实际：' + first);\\n      await h.click('=');\\n      s = await h.state();\\n      h.note('after-second-equals', s);\\n      assert.equal(s.current, first, '再次按 = 应保持科学计数法结果不变');\\n    },\\n  },\\n  {\\n    name: 'R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）',\\n    run: async (h) => {\\n      await h.clickMany(['1', '÷', '1', '0', 'x^y', '1', '1', '=']);\\n      let s = await h.state();\\n      h.note('after-first-equals', s);\\n      const first = s.current;\\n      assert.ok(near(first, 1e-11, 1e-4), '首次结果应约为 1e-11，实际：' + first);\\n      await h.click('=');\\n      s = await h.state();\\n      h.note('after-second-equals', s);\\n      assert.equal(s.current, first, '再次按 = 应保持科学计数法结果不变');\\n    },\\n  },\\n\\n  // ==================== R4.1 隐式乘法（常数） ====================\\n  {\\n    name: 'R4.1 隐式乘法 2π 应等于 2×π',\\n    run: async (h) => {\\n      await h.clickMany(['2', 'π', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      h.note('expected', TWO_PI);\\n      assert.ok(near(s.current, TWO_PI), '2π 应约等于 ' + TWO_PI + '，实际 ' + s.current);\\n    },\\n  },\\n  {\\n    name: 'R4.1 隐式乘法 π2 应等于 2×π',\\n    run: async (h) => {\\n      await h.clickMany(['π', '2', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      h.note('expected', TWO_PI);\\n      assert.ok(near(s.current, TWO_PI), 'π2 应约等于 ' + TWO_PI + '，实际 ' + s.current);\\n    },\\n  },\\n  {\\n    name: 'R4.1 隐式乘法 e2 应等于 2×e',\\n    run: async (h) => {\\n      await h.clickMany(['e', '2', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      h.note('expected', TWO_E);\\n      assert.ok(near(s.current, TWO_E), 'e2 应约等于 ' + TWO_E + '，实际 ' + s.current);\\n    },\\n  },\\n\\n  // ==================== R4.1 隐式乘法（括号） ====================\\n  {\\n    name: 'R4.1 隐式乘法 2(3+1) 应为 8',\\n    run: async (h) => {\\n      await h.clickMany(['2', '(', '3', '+', '1', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '8');\\n    },\\n  },\\n  {\\n    name: 'R4.1 隐式乘法 2(3) 应为 6',\\n    run: async (h) => {\\n      await h.clickMany(['2', '(', '3', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '6');\\n    },\\n  },\\n  {\\n    name: 'R4.1 隐式乘法 (2)(3) 应为 6',\\n    run: async (h) => {\\n      await h.clickMany(['(', '2', ')', '(', '3', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '6');\\n    },\\n  },\\n  {\\n    name: 'R4.1 隐式乘法 (2+1)3 应为 9',\\n    run: async (h) => {\\n      await h.clickMany(['(', '2', '+', '1', ')', '3', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '9');\\n    },\\n  },\\n\\n  // ==================== R4.1 隐式乘法（函数/根号） ====================\\n  {\\n    name: 'R4.1 隐式乘法 2sin(30) 应为 1（角度模式）',\\n    run: async (h) => {\\n      const before = await h.state();\\n      h.note('mode-before', before);\\n      await h.clickMany(['2', 'sin', '3', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.ok(near(s.current, 1), '2sin(30) 在角度模式下应为 1，实际 ' + s.current);\\n    },\\n  },\\n  {\\n    name: 'R4.1 隐式乘法 5√9 应为 15',\\n    run: async (h) => {\\n      await h.clickMany(['5', '√', '9', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.ok(near(s.current, 15), '5√9 应为 15，实际 ' + s.current);\\n    },\\n  },\\n\\n  // ==================== 对照组：等价表达式的显式乘法 ====================\\n  {\\n    name: 'R4.1 对照组：显式乘法 2×π ≈ 6.283185307',\\n    run: async (h) => {\\n      await h.clickMany(['2', '×', 'π', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      h.note('expected', TWO_PI);\\n      assert.ok(near(s.current, TWO_PI), '2×π 应约等于 ' + TWO_PI + '，实际 ' + s.current);\\n    },\\n  },\\n  {\\n    name: 'R4.1 对照组：显式乘法 2×(3+1)=8',\\n    run: async (h) => {\\n      await h.clickMany(['2', '×', '(', '3', '+', '1', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.equal(s.current, '8');\\n    },\\n  },\\n  {\\n    name: 'R4.1 对照组：显式乘法 2×sin(30)=1',\\n    run: async (h) => {\\n      await h.clickMany(['2', '×', 'sin', '3', '0', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.ok(near(s.current, 1), '2×sin(30) 应约为 1，实际 ' + s.current);\\n    },\\n  },\\n  {\\n    name: 'R4.1 对照组：显式乘法 5×√9=15',\\n    run: async (h) => {\\n      await h.clickMany(['5', '×', '√', '9', ')', '=']);\\n      const s = await h.state();\\n      h.note('state', s);\\n      assert.ok(near(s.current, 15), '5×√9 应为 15，实际 ' + s.current);\\n    },\\n  },\\n];\\n\", \"summary\": \"覆盖 R2.1（优先级/结合性）、R2.3（括号与嵌套括号）、R2.2（结果后连续运算）、R2.4（结果再次按等号稳定性、含科学计数法）、R4.1（数字/常数/函数/括号之间的隐式乘法），并配显式乘法的等价对照组。共 29 个用例。常规优先级、左结合、幂右结合、括号与嵌套括号在实现中表现正确；发现 5 处缺陷：(1) R2.2 按 = 后再按运算符，新操作数被拼接到旧结果后面（5 + 4 变成 54）；(2)(3)(4) R4.1 隐式乘法完全未实现，分为常数拼接成数字、数字+括号报错、数字+函数/根号把函数结果拼成新数字三类；(5) R2.4 科学计数法结果再按 = 时其中的 e 被当作常数替换，导致显示“错误”。\", \"defects\": [{\"title\": \"R2.2 连续运算失效：按 = 得到结果后再按运算符并输入新操作数，新操作数被拼接到旧结果上形成一个新的数字\", \"requirement\": \"R2.2：按 = 得到结果后，直接按运算符并输入新的操作数，应以上一次结果为左操作数继续计算，不得把新操作数与旧结果拼接成一个新的数字。\", \"steps\": \"1) 点击 2、+、3、=，显示 5；2) 点击 +（history 显示 “5 + ”，current 仍显示 5）；3) 点击 4，current 变为 “54”；4) 点击 =。等价场景：2+3= 后按 × 2 =；6×7= 后按 ÷ 6 =；2+3= 后按 + 1 0 =。\", \"expected\": \"以上一次结果 5 为左操作数继续计算，2+3= 后 + 4 = 应显示 9；× 2 = 应显示 10；6×7= 后 ÷ 6 = 应显示 7；+ 1 0 = 应显示 15。\", \"actual\": \"按运算符后 current 仍为旧结果 5，随后输入的新操作数被直接追加到该数字后面：5→“54”、5→“52”、42→“426”、5→“510”，最终结果分别为 54、52、426、510。连续运算功能实际上完全不可用。\", \"evidence\": [\"R2.2 连续运算（加）：2+3= 后按 + 4 = 应为 9\", \"R2.2 连续运算（乘）：2+3= 后按 × 2 = 应为 10\", \"R2.2 连续运算（除）：6×7= 后按 ÷ 6 = 应为 7\", \"R2.2 连续运算（多位数操作数）：2+3= 后按 + 1 0 = 应为 15\"]}, {\"title\": \"R4.1 数字与常数（π/e）相邻省略乘号时，常数被替换为数字后与相邻数字拼成一个数\", \"requirement\": \"R4.1：相邻的两个操作数（数字、π/e、函数调用或带括号的表达式）之间省略乘号时，按乘法处理，例如 2π 应作为乘法表达式求值。\", \"steps\": \"1) 点击 2、π、=；2) 另外分别点击 π、2、= 与 e、2、=。对照组：点击 2、×、π、= 得到 6.2831853072（正确）。\", \"expected\": \"2π 应约等于 6.283185307；π2 应约等于 6.283185307；e2 应约等于 5.436563657。\", \"actual\": \"2π 显示 23.1415926536（π 被替换成 3.141592653589793 后与前面的 2 直接拼接成数字 23.141592653589793）；π2 显示 3.1415926536；e2 显示 2.7182818285（应为 5.4365636569）。\", \"evidence\": [\"R4.1 隐式乘法 2π 应等于 2×π\", \"R4.1 隐式乘法 π2 应等于 2×π\", \"R4.1 隐式乘法 e2 应等于 2×e\", \"R4.1 对照组：显式乘法 2×π ≈ 6.283185307\"]}, {\"title\": \"R4.1 数字与带括号表达式相邻（2(3+1)、(2)(3)、(2+1)3）未按乘法处理，直接显示“错误”\", \"requirement\": \"R4.1：相邻的两个操作数之间省略乘号时按乘法处理，例如 2(3+1) 应作为乘法表达式求值。\", \"steps\": \"1) 点击 2、(、3、+、1、)、=；2) 点击 2、(、3、)、=；3) 点击 (、2、)、(、3、)、=；4) 点击 (、2、+、1、)、3、=。对照组：2、×、(、3、+、1、)、= 得到 8（正确）。\", \"expected\": \"2(3+1)=8；2(3)=6；(2)(3)=6；(2+1)3=9。\", \"actual\": \"四种隐式乘法表达式按 = 后均显示“错误”，即整个表达式被当作非法语法处理（2(3+1) 被解释为函数调用而抛异常），没有插入乘号进行求值。\", \"evidence\": [\"R4.1 隐式乘法 2(3+1) 应为 8\", \"R4.1 隐式乘法 2(3) 应为 6\", \"R4.1 隐式乘法 (2)(3) 应为 6\", \"R4.1 隐式乘法 (2+1)3 应为 9\", \"R4.1 对照组：显式乘法 2×(3+1)=8\"]}, {\"title\": \"R4.1 数字与函数/根号相邻（2sin(30)、5√9）未按乘法处理，函数计算结果被拼接到数字尾部\", \"requirement\": \"R4.1：数字与函数调用相邻时省略乘号应按乘法处理，例如 2sin(30)、5√9 都应作为乘法表达式求值（三角函数按当前角度模式）。\", \"steps\": \"1) 点击 2、sin、3、0、)、=（默认角度模式）；2) 点击 5、√、9、)、=。对照组：2、×、sin、3、0、)、= 显示 1；5、×、√、9、)、= 显示 15（均正确）。\", \"expected\": \"2sin(30)=2×0.5=1；5√9=5×3=15。\", \"actual\": \"2sin(30) 显示 20.5（sin(30) 的结果被直接接在数字 2 后面形成 “20.5”）；5√9 显示 53（√9 的结果 3 接在 5 后面形成 53）。计算结果错误且数值量级异常，但界面无任何错误提示。\", \"evidence\": [\"R4.1 隐式乘法 2sin(30) 应为 1（角度模式）\", \"R4.1 隐式乘法 5√9 应为 15\", \"R4.1 对照组：显式乘法 2×sin(30)=1\", \"R4.1 对照组：显式乘法 5×√9=15\"]}, {\"title\": \"R2.4 科学计数法显示的结果再次按 = 会被改写为“错误”\", \"requirement\": \"R2.4：已经得到结果后再次按 =，应保持该结果，不得报错或把结果改写成错误值（包括科学计数法显示的结果）。\", \"steps\": \"1) 点击 2、x^y、1、0、0、=，结果显示 1.267651e+30；2) 直接再按一次 =。另测：1、÷、1、0、x^y、1、1、= 显示 1.000000e-11 后再按 =。\", \"expected\": \"再次按 = 后仍应显示 1.267651e+30 / 1.000000e-11，结果保持不变，不应出现错误。\", \"actual\": \"再次按 = 后显示区变为“错误”，原结果被丢弃（科学计数法文本中的字母 e 被当作常数 e 替换为 2.718…，使表达式非法，随后约 2 秒显示还被自动清空）。\", \"evidence\": [\"R2.4 大数科学计数法结果再次按等号应保持不变（2^100=1.267651e+30）\", \"R2.4 小数科学计数法结果再次按等号应保持不变（1÷10^11=1.000000e-11）\"]}]}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 6810,
+        "completion_tokens": 23540,
+        "total_tokens": 30350
+      },
+      "latency_ms": 73223,
+      "finish_reason": "tool_calls",
+      "model": "deepseek-flash"
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是 CalcTestAgent 的单轮基线：只能进行一次模型调用，一次性根据需求与源码生成完整测试脚本和缺陷报告，无法执行测试、无法修改测试、也看不到运行结果。\n后续实验会执行你的测试脚本，并用运行结果核验你的缺陷报告，因此：\n- 只报告任务范围内有需求依据的缺陷，不要编造；\n- 证据用例名必须与你自己生成的测试中的 `name` 完全一致；\n- 宁缺毋滥，但请尽量覆盖范围内的需求。\n\n【测试文件格式与运行器】\nwrite_tests 的参数 code 是一个 CommonJS 文件，必须 `module.exports` 一个数组；每个元素为 `{name, run}`：\n\nconst assert = require('node:assert/strict');\nmodule.exports = [\n  {\n    name: '唯一用例名',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '5');\n    },\n  },\n];\n\n运行器为每个用例打开一个全新的 Chrome 页面。run 正常返回记为 PASS；抛出异常记为 FAIL。\n可用辅助对象 h（测试内只能通过以下界面级操作验证）：\n- h.click(label)：按按钮的精确可见文本点击；h.clickMany([...]) 依次点击。可点击 `AC`、`CE`、`⌫`、`n!`、`|x|`、`x^y` 等全部按钮。\n- h.state()：返回 `{current, history, mode}`，分别是 #current、#history、#modeIndicator 的可见文本。\n- h.pressKey(key)：按一次键盘。命名键用 `'Enter'`、`'Backspace'`、`'Delete'`、`'Escape'`、`'Space'` 等；可打印字符直接写字符，如 `'^'`、`'!'`、`'('`。\n- h.typeKeys(text)：依次输入一串字符，例如 `'sin'` 会依次按下 s、i、n。\n- h.wait(ms)：等待毫秒。\n- h.rect(selector)：返回元素的 `{x, y, width, height}` 几何框；h.buttonLabels() 返回当前全部按钮文本。\n- h.note(name, value)：记录观察值。无论用例通过或失败，记录都会随结果返回，作为缺陷证据。\n- h.page：Playwright Page，仅可用于只读 DOM 检查。\n限制：最多 40 个用例；单用例超时 20 秒；测试文件只可 require Node 内置模块；不要调用计算器内部函数、不要修改页面内部状态来绕过界面输入。测试文件不可读取或修改 calculator 源码来影响被测行为。\n\n请调用 submit 工具提交结果：`tests_code` 为完整测试文件源码字符串，`defects` 为缺陷数组（每项含 title, requirement, steps, expected, actual, evidence），`summary` 为简短总结。只报告本次任务 scope 内的条款。\n"
+    },
+    {
+      "role": "user",
+      "content": "本次测试任务：T1 — 表达式求值与隐式乘法\n目标：验证基本运算优先级、括号、连续运算以及省略乘号的表达式是否符合 R2 与 R4。\n本次范围（只报告这些条款下的缺陷）：R2.1, R2.2, R2.3, R2.4, R4.1\n重点提示：覆盖常规运算符优先级、嵌套括号、一次计算完成后的连续运算、结果再次按等号的稳定性，以及数字、常数、函数与括号相邻时的隐式乘法；用等价对照组区分计算错误与解析错误。\n\n请开始工作。记住先读 REQUIREMENTS.md，最终用 finish 提交报告。\n\n下面是目标项目的完整文件内容（需求与实现）：\n\n===== REQUIREMENTS.md =====\n# 科学计算器预期功能与测试口径（需求基线 v1.0）\n\n本文件是本次测试任务所依据的规格说明，只描述**预期行为**，不描述实现方式，也不包含缺陷清单。测试应通过用户可见的界面完成：点击按钮、按下键盘按键、读取显示区/历史区文字与只读的页面布局几何信息。源码可以阅读以提出假设，但结论必须由界面操作的实际结果支持。\n\n## R1 输入与显示\n\n- R1.1 支持输入数字 0–9、小数点、常数 π 与 e、左右括号；`current` 区显示当前输入或计算结果，`history` 区显示上一次按 `=` 时的表达式。\n- R1.2 初始状态显示 0，没有待处理运算。\n\n## R2 基本运算与连续运算\n\n- R2.1 加、减、乘、除、幂运算按常规数学优先级与结合性求值；括号可以改变优先级。\n- R2.2 支持连续运算：按 `=` 得到结果后，直接按运算符并输入新的操作数，应以上一次结果为左操作数继续计算，不得把新操作数与旧结果拼接成一个新的数字。\n- R2.3 括号可以改变运算优先级，并应正确配对；嵌套括号按通常规则求值。\n- R2.4 已经得到结果后再次按 `=`，应保持该结果，不得报错或把结果改写成错误值（包括科学计数法显示的结果）。\n\n## R3 科学函数与角度模式\n\n- R3.1 支持 sin、cos、tan、log（以 10 为底）、ln（自然对数）、√、|x|、x!；sin/cos/tan 采用当前角度或弧度模式计算。\n- R3.2 函数按钮按下后界面出现函数名与左括号，用户输入参数并补右括号，再按 `=` 得到结果（阶乘按钮的交互见 R7）。\n- R3.3 角度/弧度切换按钮应更新模式指示，并影响此后三角函数的求值。\n\n## R4 隐式乘法\n\n- R4.1 相邻的两个操作数（数字、π/e、函数调用或带括号的表达式）之间省略乘号时，按乘法处理。例如 `2π`、`2(3+1)`、`2sin(30)`、`5√9` 都应作为乘法表达式求值（三角函数按当前角度模式）。\n\n## R5 负数与一元负号\n\n- R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 `-` 应得到负号，例如 `-5`、`10 - (-3)`；负号不得被静默丢弃。\n- R5.2 负号与幂运算、函数的组合遵循常规数学约定。\n\n## R6 复合函数参数\n\n- R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 `√(√16)`、`√((2+2)×3)`、`sin(30+cos(60))`。\n\n## R7 阶乘\n\n- R7.1 `n!` 是后缀一元运算：先输入一个操作数，再按 `n!`，应得到该操作数的阶乘；`0! = 1`。\n- R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值。\n- R7.3 结果超出可表示范围时应给出错误提示，不得显示 Infinity/NaN 或任意数值。\n\n## R8 清除与删除\n\n- R8.1 `AC` 清除全部输入、历史与待处理运算，回到初始状态。\n- R8.2 `CE` 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算。\n- R8.3 退格键/删除按钮删除当前输入的最后一个字符；输入为空或只剩一个字符时回到 0 或按常规安全处理。\n\n## R9 错误处理与错误态恢复\n\n- R9.1 除数为零、负数开平方、对非正数取对数、阶乘定义域错误、括号不匹配、空表达式或语法非法时，应显示错误，而不是错误结果或崩溃。\n- R9.2 错误提示应能区分常见错误原因（例如除零与定义域错误），不应所有错误都只有同一种含糊提示。\n- R9.3 出现错误后，用户下一次输入应能开始新的合法计算；“错误”不能被当作操作数参与后续运算，历史区不得出现“错误2”“错误 *”这类非法文本。\n- R9.4 错误提示应保持到用户下一次按键，不应在用户未操作时自动清空。\n\n## R10 键盘操作\n\n- R10.1 键盘应能完成界面上所有按钮的等价操作，包括数字、小数点、四则运算、幂、括号、常数 π/e、全部科学函数、清除/退格与等号/回车；按键行为应与点击对应按钮一致。至少应支持以下映射：`^` 输入幂，`s`/`c`/`t` 输入 sin/cos/tan，`l`/`n`/`r`/`f`/`a` 分别输入 log/ln/√/n!/|x|，`p` 输入 π，`E` 输入 e，`Enter` 或 `=` 求值，`Backspace` 退格，`Escape` 清空，`Delete` 清除当前输入；模式切换也应有键盘入口。上述映射应可通过界面提示或帮助文档获知。\n\n## R11 显示区布局\n\n- R11.1 显示区应保持固定高度（或不超过固定的最大高度）；输入长数字、长表达式或产生长历史记录时，内容应通过缩小字号、截断、滚动或换行等方式展示，不得使显示区向下扩张并推动按钮区。\n\n## 测试边界\n\n- 不评价配色、字体美观、动画、无障碍语义、跨浏览器兼容性和移动端适配。\n- 不要求计算器支持复数、矩阵、单位换算、历史记录列表等功能。\n- 只通过界面操作验证；`page.evaluate` 中只允许读取 DOM 文本、属性与几何信息，不得调用计算器内部函数、改写内部状态或注入表达式字符串来绕过按钮/键盘输入。\n\n\n===== calculator/index.html =====\n<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>科学计算器</title>\n    <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n    <div class=\"calculator\">\n        <div class=\"display\">\n            <div class=\"history\" id=\"history\"></div>\n            <div class=\"current\" id=\"current\">0</div>\n        </div>\n        \n        <div class=\"buttons\">\n            <!-- 清除和删除功能 -->\n            <button class=\"btn btn-function\" onclick=\"clearAll()\">AC</button>\n            <button class=\"btn btn-function\" onclick=\"clearEntry()\">CE</button>\n            <button class=\"btn btn-function\" onclick=\"deleteLast()\">⌫</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('/')\">÷</button>\n            \n            <!-- 科学函数 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('sin')\">sin</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('cos')\">cos</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('tan')\">tan</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('*')\">×</button>\n            \n            <!-- 科学函数和数字 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('log')\">log</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('ln')\">ln</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('sqrt')\">√</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('-')\">-</button>\n            \n            <!-- 数字和运算符 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputOperator('^')\">x^y</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('7')\">7</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('8')\">8</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('9')\">9</button>\n            \n            <button class=\"btn btn-scientific\" onclick=\"inputConstant('π')\">π</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('4')\">4</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('5')\">5</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('6')\">6</button>\n            \n            <button class=\"btn btn-scientific\" onclick=\"inputConstant('e')\">e</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('1')\">1</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('2')\">2</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('3')\">3</button>\n            \n            <button class=\"btn btn-function\" onclick=\"inputOperator('(')\">(</button>\n            <button class=\"btn btn-function\" onclick=\"inputOperator(')')\">)</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('0')\">0</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('.')\">.</button>\n            \n            <!-- 加法和等号 -->\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('+')\">+</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('factorial')\">n!</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('abs')\">|x|</button>\n            <button class=\"btn btn-equals\" onclick=\"calculate()\">=</button>\n        </div>\n        \n        <!-- 模式切换按钮 -->\n        <div class=\"mode-toggle\">\n            <button class=\"btn btn-mode\" onclick=\"toggleMode()\">切换到弧度模式</button>\n            <span class=\"mode-indicator\" id=\"modeIndicator\">角度模式</span>\n        </div>\n    </div>\n    \n    <script src=\"script.js\"></script>\n</body>\n</html>\n\n\n===== calculator/script.js =====\nclass Calculator {\n    constructor() {\n        this.current = '0';\n        this.history = '';\n        this.isNewCalculation = true;\n        this.angleMode = 'deg'; // 'deg' for degrees, 'rad' for radians\n        this.updateDisplay();\n    }\n\n    // 更新显示\n    updateDisplay() {\n        document.getElementById('current').textContent = this.current;\n        document.getElementById('history').textContent = this.history;\n    }\n\n    // 输入数字\n    inputNumber(num) {\n        if (this.isNewCalculation) {\n            this.current = num;\n            this.isNewCalculation = false;\n        } else {\n            if (this.current === '0' && num !== '.') {\n                this.current = num;\n            } else {\n                this.current += num;\n            }\n        }\n        this.updateDisplay();\n    }\n\n    // 输入运算符\n    inputOperator(operator) {\n        if (this.isNewCalculation && operator !== '(' && operator !== ')') {\n            this.history = this.current + ' ' + operator + ' ';\n        } else {\n            if (operator === '(') {\n                if (this.current === '0' || this.isNewCalculation) {\n                    this.current = '(';\n                } else {\n                    this.current += '(';\n                }\n            } else if (operator === ')') {\n                this.current += ')';\n            } else {\n                this.current += ' ' + operator + ' ';\n            }\n        }\n        this.isNewCalculation = false;\n        this.updateDisplay();\n    }\n\n    // 输入函数\n    inputFunction(func) {\n        if (this.isNewCalculation) {\n            this.current = func + '(';\n        } else {\n            this.current += func + '(';\n        }\n        this.isNewCalculation = false;\n        this.updateDisplay();\n    }\n\n    // 输入常数\n    inputConstant(constant) {\n        if (this.isNewCalculation) {\n            this.current = constant;\n            this.isNewCalculation = false;\n        } else {\n            if (this.current === '0') {\n                this.current = constant;\n            } else {\n                this.current += constant;\n            }\n        }\n        this.updateDisplay();\n    }\n\n    // 清除所有\n    clearAll() {\n        this.current = '0';\n        this.history = '';\n        this.isNewCalculation = true;\n        this.updateDisplay();\n    }\n\n    // 清除当前输入\n    clearEntry() {\n        this.current = '0';\n        this.updateDisplay();\n    }\n\n    // 删除最后一个字符\n    deleteLast() {\n        if (this.current.length > 1) {\n            this.current = this.current.slice(0, -1);\n        } else {\n            this.current = '0';\n        }\n        this.updateDisplay();\n    }\n\n    // 角度转弧度\n    toRadians(degrees) {\n        return degrees * Math.PI / 180;\n    }\n\n    // 弧度转角度\n    toDegrees(radians) {\n        return radians * 180 / Math.PI;\n    }\n\n    // 阶乘函数\n    factorial(n) {\n        if (n < 0) return NaN;\n        if (n === 0 || n === 1) return 1;\n        let result = 1;\n        for (let i = 2; i <= n; i++) {\n            result *= i;\n        }\n        return result;\n    }\n\n    // 处理数学函数\n    evaluateFunction(expression) {\n        // 替换常数\n        expression = expression.replace(/π/g, Math.PI.toString());\n        expression = expression.replace(/e/g, Math.E.toString());\n\n        // 处理三角函数\n        expression = expression.replace(/sin\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.sin(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        expression = expression.replace(/cos\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.cos(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        expression = expression.replace(/tan\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.tan(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        // 处理对数函数\n        expression = expression.replace(/log\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.log10(val);\n        });\n\n        expression = expression.replace(/ln\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.log(val);\n        });\n\n        // 处理平方根\n        expression = expression.replace(/sqrt\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.sqrt(val);\n        });\n\n        // 处理阶乘\n        expression = expression.replace(/factorial\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return this.factorial(val);\n        });\n\n        // 处理绝对值\n        expression = expression.replace(/abs\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.abs(val);\n        });\n\n        // 处理幂运算\n        expression = expression.replace(/\\^/g, '**');\n\n        return expression;\n    }\n\n    // 计算表达式\n    evaluateExpression(expr) {\n        try {\n            // 处理函数\n            expr = this.evaluateFunction(expr);\n            \n            // 安全的eval替代方案\n            return Function('\"use strict\"; return (' + expr + ')')();\n        } catch (error) {\n            throw new Error('计算错误');\n        }\n    }\n\n    // 执行计算\n    calculate() {\n        try {\n            this.history = this.current;\n            let expression = this.current;\n\n            // 替换显示符号为JavaScript运算符\n            expression = expression.replace(/×/g, '*');\n            expression = expression.replace(/÷/g, '/');\n\n            const result = this.evaluateExpression(expression);\n            \n            if (isNaN(result) || !isFinite(result)) {\n                throw new Error('计算错误');\n            }\n\n            this.current = this.formatResult(result);\n            this.isNewCalculation = true;\n            this.updateDisplay();\n        } catch (error) {\n            this.current = '错误';\n            this.isNewCalculation = true;\n            this.updateDisplay();\n            setTimeout(() => {\n                this.clearAll();\n            }, 2000);\n        }\n    }\n\n    // 格式化结果\n    formatResult(result) {\n        // 处理非常大或非常小的数字\n        if (Math.abs(result) > 1e15 || (Math.abs(result) < 1e-10 && result !== 0)) {\n            return result.toExponential(6);\n        }\n        \n        // 保留适当的小数位数\n        const str = result.toString();\n        if (str.includes('.')) {\n            const decimalPlaces = str.split('.')[1].length;\n            if (decimalPlaces > 10) {\n                return parseFloat(result.toFixed(10)).toString();\n            }\n        }\n        \n        return str;\n    }\n\n    // 切换角度/弧度模式\n    toggleMode() {\n        this.angleMode = this.angleMode === 'deg' ? 'rad' : 'deg';\n        const button = document.querySelector('.btn-mode');\n        const indicator = document.getElementById('modeIndicator');\n        \n        if (this.angleMode === 'rad') {\n            button.textContent = '切换到角度模式';\n            indicator.textContent = '弧度模式';\n        } else {\n            button.textContent = '切换到弧度模式';\n            indicator.textContent = '角度模式';\n        }\n    }\n}\n\n// 创建计算器实例\nconst calculator = new Calculator();\n\n// 全局函数供HTML调用\nfunction inputNumber(num) {\n    calculator.inputNumber(num);\n}\n\nfunction inputOperator(operator) {\n    calculator.inputOperator(operator);\n}\n\nfunction inputFunction(func) {\n    calculator.inputFunction(func);\n}\n\nfunction inputConstant(constant) {\n    calculator.inputConstant(constant);\n}\n\nfunction clearAll() {\n    calculator.clearAll();\n}\n\nfunction clearEntry() {\n    calculator.clearEntry();\n}\n\nfunction deleteLast() {\n    calculator.deleteLast();\n}\n\nfunction calculate() {\n    calculator.calculate();\n}\n\nfunction toggleMode() {\n    calculator.toggleMode();\n}\n\n// 键盘支持\ndocument.addEventListener('keydown', function(event) {\n    const key = event.key;\n    \n    // 数字键\n    if (/[0-9]/.test(key)) {\n        inputNumber(key);\n    }\n    // 运算符\n    else if (key === '+') {\n        inputOperator('+');\n    }\n    else if (key === '-') {\n        inputOperator('-');\n    }\n    else if (key === '*') {\n        inputOperator('*');\n    }\n    else if (key === '/') {\n        event.preventDefault(); // 防止浏览器搜索\n        inputOperator('/');\n    }\n    // 小数点\n    else if (key === '.') {\n        inputNumber('.');\n    }\n    // 括号\n    else if (key === '(') {\n        inputOperator('(');\n    }\n    else if (key === ')') {\n        inputOperator(')');\n    }\n    // 等号和回车\n    else if (key === '=' || key === 'Enter') {\n        event.preventDefault();\n        calculate();\n    }\n    // 退格键\n    else if (key === 'Backspace') {\n        deleteLast();\n    }\n    // 清除键\n    else if (key === 'Escape') {\n        clearAll();\n    }\n    // Delete键\n    else if (key === 'Delete') {\n        clearEntry();\n    }\n});\n\n// 防止右键菜单\ndocument.addEventListener('contextmenu', function(event) {\n    event.preventDefault();\n});\n\n\n===== calculator/style.css =====\n* {\n    margin: 0;\n    padding: 0;\n    box-sizing: border-box;\n}\n\nbody {\n    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;\n    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n    min-height: 100vh;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    padding: 20px;\n}\n\n.calculator {\n    background: rgba(255, 255, 255, 0.95);\n    border-radius: 20px;\n    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);\n    padding: 25px;\n    backdrop-filter: blur(10px);\n    max-width: 400px;\n    width: 100%;\n}\n\n.display {\n    background: #2c3e50;\n    border-radius: 15px;\n    padding: 20px;\n    margin-bottom: 20px;\n    color: white;\n    text-align: right;\n    min-height: 80px;\n    display: flex;\n    flex-direction: column;\n    justify-content: center;\n}\n\n.history {\n    font-size: 14px;\n    color: #bdc3c7;\n    min-height: 20px;\n    word-wrap: break-word;\n    overflow-wrap: break-word;\n}\n\n.current {\n    font-size: 28px;\n    font-weight: bold;\n    margin-top: 5px;\n    word-wrap: break-word;\n    overflow-wrap: break-word;\n}\n\n.buttons {\n    display: grid;\n    grid-template-columns: repeat(4, 1fr);\n    gap: 12px;\n    margin-bottom: 15px;\n}\n\n.btn {\n    border: none;\n    border-radius: 12px;\n    padding: 18px;\n    font-size: 16px;\n    font-weight: 600;\n    cursor: pointer;\n    transition: all 0.2s ease;\n    background: #ecf0f1;\n    color: #2c3e50;\n    min-height: 60px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.btn:hover {\n    transform: translateY(-2px);\n    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);\n}\n\n.btn:active {\n    transform: translateY(0);\n    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);\n}\n\n.btn-number {\n    background: #3498db;\n    color: white;\n}\n\n.btn-number:hover {\n    background: #2980b9;\n}\n\n.btn-operator {\n    background: #e74c3c;\n    color: white;\n}\n\n.btn-operator:hover {\n    background: #c0392b;\n}\n\n.btn-function {\n    background: #95a5a6;\n    color: white;\n}\n\n.btn-function:hover {\n    background: #7f8c8d;\n}\n\n.btn-scientific {\n    background: #9b59b6;\n    color: white;\n    font-size: 14px;\n}\n\n.btn-scientific:hover {\n    background: #8e44ad;\n}\n\n.btn-equals {\n    background: #27ae60;\n    color: white;\n    grid-row: span 1;\n}\n\n.btn-equals:hover {\n    background: #229954;\n}\n\n.mode-toggle {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    margin-top: 15px;\n    padding: 10px 0;\n}\n\n.btn-mode {\n    background: #f39c12;\n    color: white;\n    padding: 10px 15px;\n    border-radius: 8px;\n    font-size: 14px;\n}\n\n.btn-mode:hover {\n    background: #e67e22;\n}\n\n.mode-indicator {\n    font-size: 14px;\n    color: #2c3e50;\n    font-weight: 600;\n}\n\n/* 响应式设计 */\n@media (max-width: 480px) {\n    .calculator {\n        padding: 15px;\n        margin: 10px;\n    }\n    \n    .btn {\n        padding: 15px;\n        font-size: 14px;\n        min-height: 50px;\n    }\n    \n    .current {\n        font-size: 24px;\n    }\n    \n    .buttons {\n        gap: 8px;\n    }\n}\n\n/* 错误状态 */\n.error {\n    color: #e74c3c !important;\n}\n\n/* 动画效果 */\n@keyframes pulse {\n    0% { transform: scale(1); }\n    50% { transform: scale(1.05); }\n    100% { transform: scale(1); }\n}\n\n.btn-equals:active {\n    animation: pulse 0.3s ease;\n}\n"
+    }
+  ]
+}

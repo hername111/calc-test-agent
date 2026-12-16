@@ -1,0 +1,949 @@
+{
+  "schema": "calc-test-agent/trace/v1",
+  "condition": "oneshot",
+  "repeat": 2,
+  "task_id": "T3",
+  "task": {
+    "id": "T3",
+    "title": "清除语义与错误态恢复",
+    "goal": "验证 AC、CE、退格与错误处理的语义及错误后的状态恢复是否符合 R8 与 R9。",
+    "scope": [
+      "R8.1",
+      "R8.2",
+      "R8.3",
+      "R9.1",
+      "R9.2",
+      "R9.3",
+      "R9.4"
+    ],
+    "focus": "区分 AC、CE 与退格；覆盖未完成运算中按 CE 后继续输入并计算、连续删除；覆盖除零、负数开方、非法对数、括号不匹配等错误，并观察错误后的显示、历史与自动状态变化。",
+    "max_steps": 12,
+    "max_test_runs": 6
+  },
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "started_at": 1797420813.2334156,
+  "ended_at": 1797420950.7776523,
+  "duration_ms": 137544,
+  "status": "finished",
+  "finish_success": true,
+  "error": null,
+  "llm_call_count": 1,
+  "run_tests_count": 1,
+  "usage": {
+    "prompt_tokens": 6831,
+    "completion_tokens": 28407,
+    "total_tokens": 35238
+  },
+  "final_report": {
+    "task_id": "T3",
+    "scope": [
+      "R8.1",
+      "R8.2",
+      "R8.3",
+      "R9.1",
+      "R9.2",
+      "R9.3",
+      "R9.4"
+    ],
+    "summary": "围绕 R8（清除/删除）与 R9（错误处理与错误态恢复）生成了 28 个界面级用例：AC 全清（含历史与待处理运算）、CE 只清当前操作数并继续原运算、退格逐字符删除与归零、除零/负数开方/非法对数/括号不匹配/悬空运算符/空函数/阶乘定义域错误提示、错误原因可区分性、错误后新输入恢复以及错误提示应保持到下一次按键。结论：R8.1、R8.3 行为符合需求；R8.2 的 CE 实现为整条表达式清空（丢失已输入的运算符与前操作数），R9.2 所有错误只有同一提示\"错误\"，R9.3 错误后按运算符会把\"错误\"当作左操作数（历史出现\"错误 + \"、\"错误5\"），R9.4 错误提示 2 秒后被 setTimeout 自动 clearAll 清空（还会抹掉用户新输入），R9.1 阶乘对非整数不报错（5.5! 返回 120）。",
+    "defects": [
+      {
+        "title": "CE 清空整条表达式而非只清当前操作数，导致待处理运算丢失",
+        "requirement": "R8.2 CE 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算。",
+        "steps": "1) 点击 5、+、3（显示区为 \"5 + 3\"）；2) 点击 CE；3) 点击 4、=（另一路：点击 1、2、+、3、4 后 CE，再点击 5、=；还有一路：点击 5、+ 后 CE，再点击 4、=）。",
+        "expected": "CE 后仅当前操作数被清空，前面的 \"5 +\" 保留；随后输入 4 并按 = 得到 9（分别为 12+5=17、5+4=9）。",
+        "actual": "CE 直接把整条表达式清成显示 0，前面已输入的运算符/操作数一起丢失；随后 4 = 得到 4、5 = 得到 5、4 = 得到 4，原运算无法继续完成。",
+        "evidence": [
+          "r8_2_ce_clears_only_current_operand_then_continue",
+          "r8_2_ce_two_digit_second_operand",
+          "r8_2_ce_after_operator_then_operand"
+        ]
+      },
+      {
+        "title": "所有错误统一显示“错误”，无法区分除零与定义域等不同错误原因",
+        "requirement": "R9.2 错误提示应能区分常见错误原因（例如除零与定义域错误），不应所有错误都只有同一种含糊提示。",
+        "steps": "1) 点击 5、÷、0、= 触发除零错误，记录显示区文字；2) 在错误态直接点击 ln、0、)、= 触发对数定义域错误，记录显示区文字。",
+        "expected": "两种不同原因的错误应给出可区分的提示文案（如“除零错误”与“定义域错误”）。",
+        "actual": "两次错误显示区文字完全相同，都是“错误”；负数开方（√ - 4 ) =）等其它错误也是同一句“错误”。",
+        "evidence": [
+          "r9_2_error_messages_distinguish_causes",
+          "r9_1_division_by_zero_shows_error",
+          "r9_1_log_of_zero_shows_error",
+          "r9_1_sqrt_of_negative_shows_error"
+        ]
+      },
+      {
+        "title": "错误态后按运算符会把“错误”当作左操作数，历史区出现“错误 + ”“错误5”",
+        "requirement": "R9.3 出现错误后，用户下一次输入应能开始新的合法计算；“错误”不能被当作操作数参与后续运算，历史区不得出现“错误2”“错误 *”这类非法文本。",
+        "steps": "1) 点击 5、÷、0、= 触发错误（显示区为“错误”）；2) 点击运算符 +；3) 点击 5；4) 点击 =，观察显示区与历史区。",
+        "expected": "按 + 是一次新的输入，不应把“错误”当左操作数；历史区不应出现包含“错误”的非法文本，后续 5 = 应得到合法结果。",
+        "actual": "按 + 后历史区显示“错误 + ”，显示区随后变成“错误5”，再按 = 历史区为“错误5”并再次报错。",
+        "evidence": [
+          "r9_3_operator_after_error_does_not_use_error_as_operand"
+        ]
+      },
+      {
+        "title": "错误提示 2 秒后被定时器自动清空，且会抹掉用户新输入",
+        "requirement": "R9.4 错误提示应保持到用户下一次按键，不应在用户未操作时自动清空。",
+        "steps": "路径 A：点击 5、÷、0、= 触发错误后不做任何操作，等待 2.5 秒后读取显示区/历史区。路径 B：点击 5、÷、0、= 触发错误后点击 7（显示区为 7），再等待 2.5 秒后读取显示区。",
+        "expected": "路径 A 显示区应仍保持“错误”提示直到用户按键；路径 B 用户新输入的 7 应保持不变。",
+        "actual": "约 2 秒后自动回到了初始状态：路径 A 显示区变为 0、历史区被清空；路径 B 中用户刚输入的 7 也被清成 0。",
+        "evidence": [
+          "r9_4_error_message_persists_until_next_keypress",
+          "r9_4_auto_clear_does_not_wipe_new_input"
+        ]
+      },
+      {
+        "title": "阶乘定义域错误（非整数）不报错，5.5! 返回任意数值 120",
+        "requirement": "R9.1 阶乘定义域错误应显示错误，而不是错误结果或崩溃。",
+        "steps": "点击 n!、5、.、5、)，再点击 =（表达式 factorial(5.5)）。",
+        "expected": "非负整数以外的阶乘属定义域错误，应显示错误提示。",
+        "actual": "显示结果为 120（阶乘循环按 i<=5.5 一直乘到 5，返回 2*3*4*5），未给出任何错误提示；0.5! 同样返回 1。",
+        "evidence": [
+          "r9_1_factorial_non_integer_shows_error"
+        ]
+      }
+    ],
+    "submitted_at": "2026-12-16T19:35:07+0800",
+    "last_run_summary": {
+      "total": 28,
+      "passed": 20,
+      "failed": 8,
+      "all_executed": true
+    }
+  },
+  "last_run": {
+    "schema": "calc-test-agent/run/v1",
+    "started_at": "2026-12-16T11:35:08.166Z",
+    "test_file": "<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js",
+    "infrastructure_error": null,
+    "cases": [
+      {
+        "name": "r8_1_ac_clears_result_and_history",
+        "status": "passed",
+        "duration_ms": 963,
+        "error": null,
+        "notes": [
+          {
+            "name": "after_calc",
+            "value": {
+              "current": "5",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_ac",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_new_calc",
+            "value": {
+              "current": "7",
+              "history": "7",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_1_ac_clears_pending_operation",
+        "status": "passed",
+        "duration_ms": 565,
+        "error": null,
+        "notes": [
+          {
+            "name": "before_ac",
+            "value": {
+              "current": "7 + 8",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_ac",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_6_equals",
+            "value": {
+              "current": "6",
+              "history": "6",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_1_ac_after_error_returns_initial_state",
+        "status": "passed",
+        "duration_ms": 454,
+        "error": null,
+        "notes": [
+          {
+            "name": "error_state",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_ac",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_2_ce_clears_only_current_operand_then_continue",
+        "status": "failed",
+        "duration_ms": 538,
+        "error": "AssertionError [ERR_ASSERTION]: CE 应只清除当前操作数 3，保留 \"5 +\"，随后 5 + 4 = 9\n\n'4' !== '9'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:78:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "before_ce",
+            "value": {
+              "current": "5 + 3",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_ce",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_continue",
+            "value": {
+              "current": "4",
+              "history": "4",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_2_ce_two_digit_second_operand",
+        "status": "failed",
+        "duration_ms": 743,
+        "error": "AssertionError [ERR_ASSERTION]: CE 后继续输入 5 应按 12 + 5 = 17 计算\n\n'5' !== '17'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:91:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "before_ce",
+            "value": {
+              "current": "12 + 34",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_ce",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_continue",
+            "value": {
+              "current": "5",
+              "history": "5",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_2_ce_after_operator_then_operand",
+        "status": "failed",
+        "duration_ms": 498,
+        "error": "AssertionError [ERR_ASSERTION]: 按运算符后 CE 应保留 \"5 +\"，再输入 4 = 应得 9\n\n'4' !== '9'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:102:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "after_ce",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_continue",
+            "value": {
+              "current": "4",
+              "history": "4",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_2_ce_single_operand_resets_display",
+        "status": "passed",
+        "duration_ms": 700,
+        "error": null,
+        "notes": [
+          {
+            "name": "after_ce",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_new_input",
+            "value": {
+              "current": "45",
+              "history": "45",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_3_backspace_deletes_last_char_then_zero",
+        "status": "passed",
+        "duration_ms": 675,
+        "error": null,
+        "notes": [
+          {
+            "name": "input_123",
+            "value": {
+              "current": "123",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_1",
+            "value": {
+              "current": "12",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_2",
+            "value": {
+              "current": "1",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_3",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_4_on_zero",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_7_equals",
+            "value": {
+              "current": "7",
+              "history": "7",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_3_backspace_inside_expression",
+        "status": "passed",
+        "duration_ms": 885,
+        "error": null,
+        "notes": [
+          {
+            "name": "input",
+            "value": {
+              "current": "5 + 12",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_1",
+            "value": {
+              "current": "5 + 1",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_2",
+            "value": {
+              "current": "5 +",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "typed_4",
+            "value": {
+              "current": "5 + 4",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "equals",
+            "value": {
+              "current": "9",
+              "history": "5 + 4",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_3_backspace_after_result",
+        "status": "passed",
+        "duration_ms": 708,
+        "error": null,
+        "notes": [
+          {
+            "name": "result",
+            "value": {
+              "current": "5",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "bs_after_result",
+            "value": {
+              "current": "0",
+              "history": "2 + 3",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "new_result",
+            "value": {
+              "current": "8",
+              "history": "8",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r8_3_backspace_function_text",
+        "status": "passed",
+        "duration_ms": 607,
+        "error": null,
+        "notes": [
+          {
+            "name": "after_sin",
+            "value": {
+              "current": "sin(",
+              "history": "",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_backspace_1",
+            "value": "sin"
+          },
+          {
+            "name": "after_backspace_2",
+            "value": "si"
+          },
+          {
+            "name": "after_backspace_3",
+            "value": "s"
+          },
+          {
+            "name": "after_last_backspace",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_division_by_zero_shows_error",
+        "status": "passed",
+        "duration_ms": 489,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_zero_over_zero_shows_error",
+        "status": "passed",
+        "duration_ms": 612,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "0 / 0",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_sqrt_of_negative_shows_error",
+        "status": "passed",
+        "duration_ms": 532,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "sqrt( - 4)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_log_of_zero_shows_error",
+        "status": "passed",
+        "duration_ms": 498,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "ln(0)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_log_of_negative_shows_error",
+        "status": "passed",
+        "duration_ms": 584,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "log( - 3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_unmatched_open_paren_shows_error",
+        "status": "passed",
+        "duration_ms": 542,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "(5 + 3",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_extra_close_paren_shows_error",
+        "status": "passed",
+        "duration_ms": 535,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "5 + 3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_trailing_operator_shows_error",
+        "status": "passed",
+        "duration_ms": 387,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "5 +",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_empty_function_call_shows_error",
+        "status": "passed",
+        "duration_ms": 387,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "sin()",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_factorial_negative_shows_error",
+        "status": "passed",
+        "duration_ms": 546,
+        "error": null,
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "错误",
+              "history": "factorial( - 3)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_1_factorial_non_integer_shows_error",
+        "status": "failed",
+        "duration_ms": 918,
+        "error": "AssertionError [ERR_ASSERTION]: 非整数阶乘 5.5!: 期望显示错误提示，实际显示 \"120\"\n    at assertErrorShown (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:14:10)\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:281:7)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "state",
+            "value": {
+              "current": "120",
+              "history": "factorial(5.5)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_2_error_messages_distinguish_causes",
+        "status": "failed",
+        "duration_ms": 917,
+        "error": "AssertionError [ERR_ASSERTION]: 除零与定义域错误应给出不同提示，实际均为 \"错误\"\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:295:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "div_by_zero",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "ln_of_zero",
+            "value": {
+              "current": "错误",
+              "history": "ln(0)",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_3_new_input_after_error_starts_new_calculation",
+        "status": "passed",
+        "duration_ms": 685,
+        "error": null,
+        "notes": [
+          {
+            "name": "error_state",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_recovery",
+            "value": {
+              "current": "9",
+              "history": "6 + 3",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_3_operator_after_error_does_not_use_error_as_operand",
+        "status": "failed",
+        "duration_ms": 617,
+        "error": "AssertionError [ERR_ASSERTION]: 历史区不得出现“错误 + ”“错误5”这类非法文本，实际 \"错误5\"\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:325:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "error_state",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_operator",
+            "value": {
+              "current": "错误",
+              "history": "错误 +",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_digit_5",
+            "value": {
+              "current": "错误5",
+              "history": "错误 +",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_equals",
+            "value": {
+              "current": "错误",
+              "history": "错误5",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_4_error_message_persists_until_next_keypress",
+        "status": "failed",
+        "duration_ms": 3027,
+        "error": "AssertionError [ERR_ASSERTION]: 错误提示应保持到用户下一次按键，实际 current=\"0\" history=\"\"\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:338:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "immediately_after_error",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_2500ms_no_input",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_4_auto_clear_does_not_wipe_new_input",
+        "status": "failed",
+        "duration_ms": 3082,
+        "error": "AssertionError [ERR_ASSERTION]: 用户在错误后的新输入不应被自动清除\n\n'0' !== '7'\n\n    at Object.run (<REPO>\\results\\formal\\oneshot\\T3\\r2\\tests.js:355:14)\n    at async main (<REPO>\\harness\\run_tests.cjs:87:9)",
+        "notes": [
+          {
+            "name": "error_state",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_digit_7",
+            "value": {
+              "current": "7",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_2500ms",
+            "value": {
+              "current": "0",
+              "history": "",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      },
+      {
+        "name": "r9_4_next_keypress_replaces_error",
+        "status": "passed",
+        "duration_ms": 538,
+        "error": null,
+        "notes": [
+          {
+            "name": "error_state",
+            "value": {
+              "current": "错误",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          },
+          {
+            "name": "after_digit_4",
+            "value": {
+              "current": "4",
+              "history": "5 / 0",
+              "mode": "角度模式"
+            }
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "total": 28,
+      "passed": 20,
+      "failed": 8,
+      "all_executed": true
+    },
+    "duration_ms": 23437
+  },
+  "final_test_code": "const assert = require('node:assert/strict');\n\nconst ERROR_RE = /错误|error/i;\nconst norm = (t) => String(t == null ? '' : t).replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ').trim();\n\nasync function snap(h, label) {\n  const s = await h.state();\n  h.note(label, { current: s.current, history: s.history, mode: s.mode });\n  return s;\n}\n\nfunction assertErrorShown(s, ctx) {\n  hlessNoop();\n  assert.ok(ERROR_RE.test(s.current), `${ctx}: 期望显示错误提示，实际显示 ${JSON.stringify(s.current)}`);\n  assert.ok(!/^[-+]?(Infinity|NaN)$/.test(s.current.trim()), `${ctx}: 不得显示 Infinity/NaN，实际 ${JSON.stringify(s.current)}`);\n}\n\nfunction hlessNoop() {}\n\nmodule.exports = [\n  // ================= R8.1 AC =================\n  {\n    name: 'r8_1_ac_clears_result_and_history',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await snap(h, 'after_calc');\n      assert.equal(norm(s.current), '5');\n      assert.equal(norm(s.history), '2 + 3');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(norm(s.current), '0');\n      assert.equal(norm(s.history), '');\n      await h.clickMany(['7', '=']);\n      s = await snap(h, 'after_new_calc');\n      assert.equal(norm(s.current), '7');\n      assert.equal(norm(s.history), '7');\n    },\n  },\n  {\n    name: 'r8_1_ac_clears_pending_operation',\n    run: async (h) => {\n      await h.clickMany(['7', '+', '8']);\n      let s = await snap(h, 'before_ac');\n      assert.equal(norm(s.current), '7 + 8');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(norm(s.current), '0');\n      assert.equal(norm(s.history), '');\n      await h.clickMany(['6', '=']);\n      s = await snap(h, 'after_6_equals');\n      assert.equal(norm(s.current), '6', 'AC 后待处理运算应被清除');\n    },\n  },\n  {\n    name: 'r8_1_ac_after_error_returns_initial_state',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(norm(s.current), '0');\n      assert.equal(norm(s.history), '');\n    },\n  },\n\n  // ================= R8.2 CE =================\n  {\n    name: 'r8_2_ce_clears_only_current_operand_then_continue',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '3']);\n      let s = await snap(h, 'before_ce');\n      assert.equal(norm(s.current), '5 + 3');\n      await h.click('CE');\n      s = await snap(h, 'after_ce');\n      await h.clickMany(['4', '=']);\n      s = await snap(h, 'after_continue');\n      assert.equal(norm(s.current), '9', 'CE 应只清除当前操作数 3，保留 \"5 +\"，随后 5 + 4 = 9');\n    },\n  },\n  {\n    name: 'r8_2_ce_two_digit_second_operand',\n    run: async (h) => {\n      await h.clickMany(['1', '2', '+', '3', '4']);\n      let s = await snap(h, 'before_ce');\n      assert.equal(norm(s.current), '12 + 34');\n      await h.click('CE');\n      s = await snap(h, 'after_ce');\n      await h.clickMany(['5', '=']);\n      s = await snap(h, 'after_continue');\n      assert.equal(norm(s.current), '17', 'CE 后继续输入 5 应按 12 + 5 = 17 计算');\n    },\n  },\n  {\n    name: 'r8_2_ce_after_operator_then_operand',\n    run: async (h) => {\n      await h.clickMany(['5', '+']);\n      await h.click('CE');\n      let s = await snap(h, 'after_ce');\n      await h.clickMany(['4', '=']);\n      s = await snap(h, 'after_continue');\n      assert.equal(norm(s.current), '9', '按运算符后 CE 应保留 \"5 +\"，再输入 4 = 应得 9');\n    },\n  },\n  {\n    name: 'r8_2_ce_single_operand_resets_display',\n    run: async (h) => {\n      await h.clickMany(['1', '2', '3']);\n      await h.click('CE');\n      let s = await snap(h, 'after_ce');\n      assert.equal(norm(s.current), '0');\n      await h.clickMany(['4', '5', '=']);\n      s = await snap(h, 'after_new_input');\n      assert.equal(norm(s.current), '45');\n    },\n  },\n\n  // ================= R8.3 退格 =================\n  {\n    name: 'r8_3_backspace_deletes_last_char_then_zero',\n    run: async (h) => {\n      await h.clickMany(['1', '2', '3']);\n      let s = await snap(h, 'input_123');\n      assert.equal(norm(s.current), '123');\n      await h.click('⌫');\n      s = await snap(h, 'bs_1');\n      assert.equal(norm(s.current), '12');\n      await h.click('⌫');\n      s = await snap(h, 'bs_2');\n      assert.equal(norm(s.current), '1');\n      await h.click('⌫');\n      s = await snap(h, 'bs_3');\n      assert.equal(norm(s.current), '0');\n      await h.click('⌫');\n      s = await snap(h, 'bs_4_on_zero');\n      assert.equal(norm(s.current), '0');\n      await h.clickMany(['7', '=']);\n      s = await snap(h, 'after_7_equals');\n      assert.equal(norm(s.current), '7');\n    },\n  },\n  {\n    name: 'r8_3_backspace_inside_expression',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '1', '2']);\n      let s = await snap(h, 'input');\n      assert.equal(norm(s.current), '5 + 12');\n      await h.click('⌫');\n      s = await snap(h, 'bs_1');\n      assert.equal(norm(s.current), '5 + 1');\n      await h.click('⌫');\n      s = await snap(h, 'bs_2');\n      assert.equal(norm(s.current), '5 +');\n      await h.click('4');\n      s = await snap(h, 'typed_4');\n      assert.equal(norm(s.current), '5 + 4');\n      await h.click('=');\n      s = await snap(h, 'equals');\n      assert.equal(norm(s.current), '9');\n    },\n  },\n  {\n    name: 'r8_3_backspace_after_result',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await snap(h, 'result');\n      assert.equal(norm(s.current), '5');\n      await h.click('⌫');\n      s = await snap(h, 'bs_after_result');\n      assert.equal(norm(s.current), '0');\n      await h.clickMany(['8', '=']);\n      s = await snap(h, 'new_result');\n      assert.equal(norm(s.current), '8');\n    },\n  },\n  {\n    name: 'r8_3_backspace_function_text',\n    run: async (h) => {\n      await h.click('sin');\n      let s = await snap(h, 'after_sin');\n      const prevLen = norm(s.current).length;\n      assert.ok(prevLen >= 3, '函数按钮应插入函数文本');\n      for (let i = 0; i < prevLen - 1; i++) {\n        await h.click('⌫');\n        s = await h.state();\n        h.note(`after_backspace_${i + 1}`, s.current);\n        assert.equal(norm(s.current).length, prevLen - (i + 1), '每次退格应精确删除一个字符');\n      }\n      await h.click('⌫');\n      s = await snap(h, 'after_last_backspace');\n      assert.equal(norm(s.current), '0');\n    },\n  },\n\n  // ================= R9.1 错误检测 =================\n  {\n    name: 'r9_1_division_by_zero_shows_error',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '除零');\n    },\n  },\n  {\n    name: 'r9_1_zero_over_zero_shows_error',\n    run: async (h) => {\n      await h.clickMany(['0', '÷', '0', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '0/0');\n    },\n  },\n  {\n    name: 'r9_1_sqrt_of_negative_shows_error',\n    run: async (h) => {\n      await h.clickMany(['√', '-', '4', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '负数开方');\n    },\n  },\n  {\n    name: 'r9_1_log_of_zero_shows_error',\n    run: async (h) => {\n      await h.clickMany(['ln', '0', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, 'ln(0)');\n    },\n  },\n  {\n    name: 'r9_1_log_of_negative_shows_error',\n    run: async (h) => {\n      await h.clickMany(['log', '-', '3', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, 'log(-3)');\n    },\n  },\n  {\n    name: 'r9_1_unmatched_open_paren_shows_error',\n    run: async (h) => {\n      await h.clickMany(['(', '5', '+', '3', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '缺少右括号');\n    },\n  },\n  {\n    name: 'r9_1_extra_close_paren_shows_error',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '3', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '多余右括号');\n    },\n  },\n  {\n    name: 'r9_1_trailing_operator_shows_error',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '悬空运算符');\n    },\n  },\n  {\n    name: 'r9_1_empty_function_call_shows_error',\n    run: async (h) => {\n      await h.clickMany(['sin', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '空函数调用');\n    },\n  },\n  {\n    name: 'r9_1_factorial_negative_shows_error',\n    run: async (h) => {\n      await h.clickMany(['n!', '-', '3', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '负数阶乘');\n    },\n  },\n  {\n    name: 'r9_1_factorial_non_integer_shows_error',\n    run: async (h) => {\n      await h.clickMany(['n!', '5', '.', '5', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '非整数阶乘 5.5!');\n    },\n  },\n\n  // ================= R9.2 错误原因可区分 =================\n  {\n    name: 'r9_2_error_messages_distinguish_causes',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'div_by_zero');\n      const divMsg = norm(s.current);\n      await h.clickMany(['ln', '0', ')', '=']);\n      s = await snap(h, 'ln_of_zero');\n      const logMsg = norm(s.current);\n      assert.notEqual(divMsg, logMsg, `除零与定义域错误应给出不同提示，实际均为 ${JSON.stringify(divMsg)}`);\n    },\n  },\n\n  // ================= R9.3 错误态恢复 =================\n  {\n    name: 'r9_3_new_input_after_error_starts_new_calculation',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.clickMany(['6', '+', '3', '=']);\n      s = await snap(h, 'after_recovery');\n      assert.equal(norm(s.current), '9', '错误后输入 6 + 3 = 应得到 9');\n      assert.ok(!/错误/.test(s.history), `历史区不应出现“错误”文本，实际 ${JSON.stringify(s.history)}`);\n      assert.ok(!/错误/.test(s.current), `显示区不应出现“错误”文本，实际 ${JSON.stringify(s.current)}`);\n    },\n  },\n  {\n    name: 'r9_3_operator_after_error_does_not_use_error_as_operand',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('+');\n      s = await snap(h, 'after_operator');\n      await h.click('5');\n      s = await snap(h, 'after_digit_5');\n      await h.click('=');\n      s = await snap(h, 'after_equals');\n      assert.ok(!/错误/.test(s.history), `历史区不得出现“错误 + ”“错误5”这类非法文本，实际 ${JSON.stringify(s.history)}`);\n    },\n  },\n\n  // ================= R9.4 错误提示保持 =================\n  {\n    name: 'r9_4_error_message_persists_until_next_keypress',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'immediately_after_error');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.wait(2500);\n      s = await snap(h, 'after_2500ms_no_input');\n      assert.ok(\n        ERROR_RE.test(s.current),\n        `错误提示应保持到用户下一次按键，实际 current=${JSON.stringify(s.current)} history=${JSON.stringify(s.history)}`\n      );\n    },\n  },\n  {\n    name: 'r9_4_auto_clear_does_not_wipe_new_input',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('7');\n      s = await snap(h, 'after_digit_7');\n      assert.equal(norm(s.current), '7', '错误后输入 7 应开始新的输入');\n      await h.wait(2500);\n      s = await snap(h, 'after_2500ms');\n      assert.equal(norm(s.current), '7', '用户在错误后的新输入不应被自动清除');\n    },\n  },\n  {\n    name: 'r9_4_next_keypress_replaces_error',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('4');\n      s = await snap(h, 'after_digit_4');\n      assert.equal(norm(s.current), '4', '错误后按数字键应直接以该数字开始新输入');\n    },\n  },\n];\n",
+  "submission": {
+    "tests_code": "const assert = require('node:assert/strict');\n\nconst ERROR_RE = /错误|error/i;\nconst norm = (t) => String(t == null ? '' : t).replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ').trim();\n\nasync function snap(h, label) {\n  const s = await h.state();\n  h.note(label, { current: s.current, history: s.history, mode: s.mode });\n  return s;\n}\n\nfunction assertErrorShown(s, ctx) {\n  hlessNoop();\n  assert.ok(ERROR_RE.test(s.current), `${ctx}: 期望显示错误提示，实际显示 ${JSON.stringify(s.current)}`);\n  assert.ok(!/^[-+]?(Infinity|NaN)$/.test(s.current.trim()), `${ctx}: 不得显示 Infinity/NaN，实际 ${JSON.stringify(s.current)}`);\n}\n\nfunction hlessNoop() {}\n\nmodule.exports = [\n  // ================= R8.1 AC =================\n  {\n    name: 'r8_1_ac_clears_result_and_history',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await snap(h, 'after_calc');\n      assert.equal(norm(s.current), '5');\n      assert.equal(norm(s.history), '2 + 3');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(norm(s.current), '0');\n      assert.equal(norm(s.history), '');\n      await h.clickMany(['7', '=']);\n      s = await snap(h, 'after_new_calc');\n      assert.equal(norm(s.current), '7');\n      assert.equal(norm(s.history), '7');\n    },\n  },\n  {\n    name: 'r8_1_ac_clears_pending_operation',\n    run: async (h) => {\n      await h.clickMany(['7', '+', '8']);\n      let s = await snap(h, 'before_ac');\n      assert.equal(norm(s.current), '7 + 8');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(norm(s.current), '0');\n      assert.equal(norm(s.history), '');\n      await h.clickMany(['6', '=']);\n      s = await snap(h, 'after_6_equals');\n      assert.equal(norm(s.current), '6', 'AC 后待处理运算应被清除');\n    },\n  },\n  {\n    name: 'r8_1_ac_after_error_returns_initial_state',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(norm(s.current), '0');\n      assert.equal(norm(s.history), '');\n    },\n  },\n\n  // ================= R8.2 CE =================\n  {\n    name: 'r8_2_ce_clears_only_current_operand_then_continue',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '3']);\n      let s = await snap(h, 'before_ce');\n      assert.equal(norm(s.current), '5 + 3');\n      await h.click('CE');\n      s = await snap(h, 'after_ce');\n      await h.clickMany(['4', '=']);\n      s = await snap(h, 'after_continue');\n      assert.equal(norm(s.current), '9', 'CE 应只清除当前操作数 3，保留 \"5 +\"，随后 5 + 4 = 9');\n    },\n  },\n  {\n    name: 'r8_2_ce_two_digit_second_operand',\n    run: async (h) => {\n      await h.clickMany(['1', '2', '+', '3', '4']);\n      let s = await snap(h, 'before_ce');\n      assert.equal(norm(s.current), '12 + 34');\n      await h.click('CE');\n      s = await snap(h, 'after_ce');\n      await h.clickMany(['5', '=']);\n      s = await snap(h, 'after_continue');\n      assert.equal(norm(s.current), '17', 'CE 后继续输入 5 应按 12 + 5 = 17 计算');\n    },\n  },\n  {\n    name: 'r8_2_ce_after_operator_then_operand',\n    run: async (h) => {\n      await h.clickMany(['5', '+']);\n      await h.click('CE');\n      let s = await snap(h, 'after_ce');\n      await h.clickMany(['4', '=']);\n      s = await snap(h, 'after_continue');\n      assert.equal(norm(s.current), '9', '按运算符后 CE 应保留 \"5 +\"，再输入 4 = 应得 9');\n    },\n  },\n  {\n    name: 'r8_2_ce_single_operand_resets_display',\n    run: async (h) => {\n      await h.clickMany(['1', '2', '3']);\n      await h.click('CE');\n      let s = await snap(h, 'after_ce');\n      assert.equal(norm(s.current), '0');\n      await h.clickMany(['4', '5', '=']);\n      s = await snap(h, 'after_new_input');\n      assert.equal(norm(s.current), '45');\n    },\n  },\n\n  // ================= R8.3 退格 =================\n  {\n    name: 'r8_3_backspace_deletes_last_char_then_zero',\n    run: async (h) => {\n      await h.clickMany(['1', '2', '3']);\n      let s = await snap(h, 'input_123');\n      assert.equal(norm(s.current), '123');\n      await h.click('⌫');\n      s = await snap(h, 'bs_1');\n      assert.equal(norm(s.current), '12');\n      await h.click('⌫');\n      s = await snap(h, 'bs_2');\n      assert.equal(norm(s.current), '1');\n      await h.click('⌫');\n      s = await snap(h, 'bs_3');\n      assert.equal(norm(s.current), '0');\n      await h.click('⌫');\n      s = await snap(h, 'bs_4_on_zero');\n      assert.equal(norm(s.current), '0');\n      await h.clickMany(['7', '=']);\n      s = await snap(h, 'after_7_equals');\n      assert.equal(norm(s.current), '7');\n    },\n  },\n  {\n    name: 'r8_3_backspace_inside_expression',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '1', '2']);\n      let s = await snap(h, 'input');\n      assert.equal(norm(s.current), '5 + 12');\n      await h.click('⌫');\n      s = await snap(h, 'bs_1');\n      assert.equal(norm(s.current), '5 + 1');\n      await h.click('⌫');\n      s = await snap(h, 'bs_2');\n      assert.equal(norm(s.current), '5 +');\n      await h.click('4');\n      s = await snap(h, 'typed_4');\n      assert.equal(norm(s.current), '5 + 4');\n      await h.click('=');\n      s = await snap(h, 'equals');\n      assert.equal(norm(s.current), '9');\n    },\n  },\n  {\n    name: 'r8_3_backspace_after_result',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await snap(h, 'result');\n      assert.equal(norm(s.current), '5');\n      await h.click('⌫');\n      s = await snap(h, 'bs_after_result');\n      assert.equal(norm(s.current), '0');\n      await h.clickMany(['8', '=']);\n      s = await snap(h, 'new_result');\n      assert.equal(norm(s.current), '8');\n    },\n  },\n  {\n    name: 'r8_3_backspace_function_text',\n    run: async (h) => {\n      await h.click('sin');\n      let s = await snap(h, 'after_sin');\n      const prevLen = norm(s.current).length;\n      assert.ok(prevLen >= 3, '函数按钮应插入函数文本');\n      for (let i = 0; i < prevLen - 1; i++) {\n        await h.click('⌫');\n        s = await h.state();\n        h.note(`after_backspace_${i + 1}`, s.current);\n        assert.equal(norm(s.current).length, prevLen - (i + 1), '每次退格应精确删除一个字符');\n      }\n      await h.click('⌫');\n      s = await snap(h, 'after_last_backspace');\n      assert.equal(norm(s.current), '0');\n    },\n  },\n\n  // ================= R9.1 错误检测 =================\n  {\n    name: 'r9_1_division_by_zero_shows_error',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '除零');\n    },\n  },\n  {\n    name: 'r9_1_zero_over_zero_shows_error',\n    run: async (h) => {\n      await h.clickMany(['0', '÷', '0', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '0/0');\n    },\n  },\n  {\n    name: 'r9_1_sqrt_of_negative_shows_error',\n    run: async (h) => {\n      await h.clickMany(['√', '-', '4', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '负数开方');\n    },\n  },\n  {\n    name: 'r9_1_log_of_zero_shows_error',\n    run: async (h) => {\n      await h.clickMany(['ln', '0', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, 'ln(0)');\n    },\n  },\n  {\n    name: 'r9_1_log_of_negative_shows_error',\n    run: async (h) => {\n      await h.clickMany(['log', '-', '3', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, 'log(-3)');\n    },\n  },\n  {\n    name: 'r9_1_unmatched_open_paren_shows_error',\n    run: async (h) => {\n      await h.clickMany(['(', '5', '+', '3', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '缺少右括号');\n    },\n  },\n  {\n    name: 'r9_1_extra_close_paren_shows_error',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '3', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '多余右括号');\n    },\n  },\n  {\n    name: 'r9_1_trailing_operator_shows_error',\n    run: async (h) => {\n      await h.clickMany(['5', '+', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '悬空运算符');\n    },\n  },\n  {\n    name: 'r9_1_empty_function_call_shows_error',\n    run: async (h) => {\n      await h.clickMany(['sin', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '空函数调用');\n    },\n  },\n  {\n    name: 'r9_1_factorial_negative_shows_error',\n    run: async (h) => {\n      await h.clickMany(['n!', '-', '3', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '负数阶乘');\n    },\n  },\n  {\n    name: 'r9_1_factorial_non_integer_shows_error',\n    run: async (h) => {\n      await h.clickMany(['n!', '5', '.', '5', ')', '=']);\n      const s = await snap(h, 'state');\n      assertErrorShown(s, '非整数阶乘 5.5!');\n    },\n  },\n\n  // ================= R9.2 错误原因可区分 =================\n  {\n    name: 'r9_2_error_messages_distinguish_causes',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'div_by_zero');\n      const divMsg = norm(s.current);\n      await h.clickMany(['ln', '0', ')', '=']);\n      s = await snap(h, 'ln_of_zero');\n      const logMsg = norm(s.current);\n      assert.notEqual(divMsg, logMsg, `除零与定义域错误应给出不同提示，实际均为 ${JSON.stringify(divMsg)}`);\n    },\n  },\n\n  // ================= R9.3 错误态恢复 =================\n  {\n    name: 'r9_3_new_input_after_error_starts_new_calculation',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.clickMany(['6', '+', '3', '=']);\n      s = await snap(h, 'after_recovery');\n      assert.equal(norm(s.current), '9', '错误后输入 6 + 3 = 应得到 9');\n      assert.ok(!/错误/.test(s.history), `历史区不应出现“错误”文本，实际 ${JSON.stringify(s.history)}`);\n      assert.ok(!/错误/.test(s.current), `显示区不应出现“错误”文本，实际 ${JSON.stringify(s.current)}`);\n    },\n  },\n  {\n    name: 'r9_3_operator_after_error_does_not_use_error_as_operand',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('+');\n      s = await snap(h, 'after_operator');\n      await h.click('5');\n      s = await snap(h, 'after_digit_5');\n      await h.click('=');\n      s = await snap(h, 'after_equals');\n      assert.ok(!/错误/.test(s.history), `历史区不得出现“错误 + ”“错误5”这类非法文本，实际 ${JSON.stringify(s.history)}`);\n    },\n  },\n\n  // ================= R9.4 错误提示保持 =================\n  {\n    name: 'r9_4_error_message_persists_until_next_keypress',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'immediately_after_error');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.wait(2500);\n      s = await snap(h, 'after_2500ms_no_input');\n      assert.ok(\n        ERROR_RE.test(s.current),\n        `错误提示应保持到用户下一次按键，实际 current=${JSON.stringify(s.current)} history=${JSON.stringify(s.history)}`\n      );\n    },\n  },\n  {\n    name: 'r9_4_auto_clear_does_not_wipe_new_input',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('7');\n      s = await snap(h, 'after_digit_7');\n      assert.equal(norm(s.current), '7', '错误后输入 7 应开始新的输入');\n      await h.wait(2500);\n      s = await snap(h, 'after_2500ms');\n      assert.equal(norm(s.current), '7', '用户在错误后的新输入不应被自动清除');\n    },\n  },\n  {\n    name: 'r9_4_next_keypress_replaces_error',\n    run: async (h) => {\n      await h.clickMany(['5', '÷', '0', '=']);\n      let s = await snap(h, 'error_state');\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\n      await h.click('4');\n      s = await snap(h, 'after_digit_4');\n      assert.equal(norm(s.current), '4', '错误后按数字键应直接以该数字开始新输入');\n    },\n  },\n];\n",
+    "summary": "围绕 R8（清除/删除）与 R9（错误处理与错误态恢复）生成了 28 个界面级用例：AC 全清（含历史与待处理运算）、CE 只清当前操作数并继续原运算、退格逐字符删除与归零、除零/负数开方/非法对数/括号不匹配/悬空运算符/空函数/阶乘定义域错误提示、错误原因可区分性、错误后新输入恢复以及错误提示应保持到下一次按键。结论：R8.1、R8.3 行为符合需求；R8.2 的 CE 实现为整条表达式清空（丢失已输入的运算符与前操作数），R9.2 所有错误只有同一提示\"错误\"，R9.3 错误后按运算符会把\"错误\"当作左操作数（历史出现\"错误 + \"、\"错误5\"），R9.4 错误提示 2 秒后被 setTimeout 自动 clearAll 清空（还会抹掉用户新输入），R9.1 阶乘对非整数不报错（5.5! 返回 120）。",
+    "defects": [
+      {
+        "title": "CE 清空整条表达式而非只清当前操作数，导致待处理运算丢失",
+        "requirement": "R8.2 CE 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算。",
+        "steps": "1) 点击 5、+、3（显示区为 \"5 + 3\"）；2) 点击 CE；3) 点击 4、=（另一路：点击 1、2、+、3、4 后 CE，再点击 5、=；还有一路：点击 5、+ 后 CE，再点击 4、=）。",
+        "expected": "CE 后仅当前操作数被清空，前面的 \"5 +\" 保留；随后输入 4 并按 = 得到 9（分别为 12+5=17、5+4=9）。",
+        "actual": "CE 直接把整条表达式清成显示 0，前面已输入的运算符/操作数一起丢失；随后 4 = 得到 4、5 = 得到 5、4 = 得到 4，原运算无法继续完成。",
+        "evidence": [
+          "r8_2_ce_clears_only_current_operand_then_continue",
+          "r8_2_ce_two_digit_second_operand",
+          "r8_2_ce_after_operator_then_operand"
+        ]
+      },
+      {
+        "title": "所有错误统一显示“错误”，无法区分除零与定义域等不同错误原因",
+        "requirement": "R9.2 错误提示应能区分常见错误原因（例如除零与定义域错误），不应所有错误都只有同一种含糊提示。",
+        "steps": "1) 点击 5、÷、0、= 触发除零错误，记录显示区文字；2) 在错误态直接点击 ln、0、)、= 触发对数定义域错误，记录显示区文字。",
+        "expected": "两种不同原因的错误应给出可区分的提示文案（如“除零错误”与“定义域错误”）。",
+        "actual": "两次错误显示区文字完全相同，都是“错误”；负数开方（√ - 4 ) =）等其它错误也是同一句“错误”。",
+        "evidence": [
+          "r9_2_error_messages_distinguish_causes",
+          "r9_1_division_by_zero_shows_error",
+          "r9_1_log_of_zero_shows_error",
+          "r9_1_sqrt_of_negative_shows_error"
+        ]
+      },
+      {
+        "title": "错误态后按运算符会把“错误”当作左操作数，历史区出现“错误 + ”“错误5”",
+        "requirement": "R9.3 出现错误后，用户下一次输入应能开始新的合法计算；“错误”不能被当作操作数参与后续运算，历史区不得出现“错误2”“错误 *”这类非法文本。",
+        "steps": "1) 点击 5、÷、0、= 触发错误（显示区为“错误”）；2) 点击运算符 +；3) 点击 5；4) 点击 =，观察显示区与历史区。",
+        "expected": "按 + 是一次新的输入，不应把“错误”当左操作数；历史区不应出现包含“错误”的非法文本，后续 5 = 应得到合法结果。",
+        "actual": "按 + 后历史区显示“错误 + ”，显示区随后变成“错误5”，再按 = 历史区为“错误5”并再次报错。",
+        "evidence": [
+          "r9_3_operator_after_error_does_not_use_error_as_operand"
+        ]
+      },
+      {
+        "title": "错误提示 2 秒后被定时器自动清空，且会抹掉用户新输入",
+        "requirement": "R9.4 错误提示应保持到用户下一次按键，不应在用户未操作时自动清空。",
+        "steps": "路径 A：点击 5、÷、0、= 触发错误后不做任何操作，等待 2.5 秒后读取显示区/历史区。路径 B：点击 5、÷、0、= 触发错误后点击 7（显示区为 7），再等待 2.5 秒后读取显示区。",
+        "expected": "路径 A 显示区应仍保持“错误”提示直到用户按键；路径 B 用户新输入的 7 应保持不变。",
+        "actual": "约 2 秒后自动回到了初始状态：路径 A 显示区变为 0、历史区被清空；路径 B 中用户刚输入的 7 也被清成 0。",
+        "evidence": [
+          "r9_4_error_message_persists_until_next_keypress",
+          "r9_4_auto_clear_does_not_wipe_new_input"
+        ]
+      },
+      {
+        "title": "阶乘定义域错误（非整数）不报错，5.5! 返回任意数值 120",
+        "requirement": "R9.1 阶乘定义域错误应显示错误，而不是错误结果或崩溃。",
+        "steps": "点击 n!、5、.、5、)，再点击 =（表达式 factorial(5.5)）。",
+        "expected": "非负整数以外的阶乘属定义域错误，应显示错误提示。",
+        "actual": "显示结果为 120（阶乘循环按 i<=5.5 一直乘到 5，返回 2*3*4*5），未给出任何错误提示；0.5! 同样返回 1。",
+        "evidence": [
+          "r9_1_factorial_non_integer_shows_error"
+        ]
+      }
+    ]
+  },
+  "llm_calls": [
+    {
+      "call_index": 1,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": "Let me analyze the requirements R8 and R9 against the implementation.\n\nR8.1: AC clears everything, history and pending operation, back to initial state.\n`clearAll()` sets current='0', history='', isNewCalculation=true. That seems correct... but note it doesn't reset angleMode (not required). OK.\n\nR8.2: CE only clears current input operand, keeps previous operator and operand; after clearing should be able to continue input and complete original operation.\n\nImplementation: `clearEntry()` sets `this.current = '0'` — it clears the ENTIRE current expression, not just the current operand. So e.g. `5 + 3` then CE → current='0', history='' — the `5 + ` is lost. Requirement says CE should only clear the current operand, keeping `5 +`. So this is a defect.\n\nAlso after CE, isNewCalculation is unchanged. Let's trace: `5`, `+` → current = \"5 + \" (wait let's trace carefully).\n\ninputNumber('5'): isNewCalculation true → current='5', isNewCalculation=false.\ninputOperator('+'): isNewCalculation false → current += ' + ' → \"5 + \".\ninputNumber('3'): current becomes \"5 + 3\". Wait, current==='0'? no. so append → \"5 + 3\".\nclearEntry() → current='0', history=''.\nThen inputNumber('4'): isNewCalculation false, current==='0' and num!=='.' → current='4'. Then = → history='4', result 4. Expected: 5+4=9. So defect.\n\nAlso CE with single operand: `5` then CE → current = '0'. That's fine-ish. But then next input: isNewCalculation is false, current==='0' → replaces with digit. OK.\n\nAnother CE issue: after result (isNewCalculation true), CE sets current='0' but isNewCalculation stays true, so next input replaces. Fine.\n\nAlso CE doesn't clear history — requirement R8.2 doesn't demand. fine.\n\nR8.3: Backspace deletes last char; when empty or only one char, back to 0 or safe handling.\n\nImplementation deleteLast: if current.length > 1 slice(0,-1) else '0'. Considerations:\n- `12` → `1` → backspace → '0'? current.length===1 → '0'. Good.\n- Deleting from \"5 + 3\": current = \"5 + 3\" length 5 → \"5 + \" ... let's trace: \"5 + 3\" slice → \"5 + \" (removes '3' → \"5 + \"). Hmm actually \"5 + 3\" is 5 chars: '5',' ','+',' ','3' → slice(0,-1) = \"5 + \". Good.\n- Backspace when current is \"5 + \" → \"5 +\" → \"5 \" → \"5\" → \"0\". Deleting char-by-char; \"5 \" is a bit odd but safe handling. Requirement: \"输入为空或只剩一个字符时回到 0 或按常规安全处理\". The delete last char semantics works.\n\nPotential defect: after backspace down to empty, current becomes '0' but isNewCalculation remains false — then typing digits: inputNumber: isNewCalculation false, current==='0' && num!=='.' → replaced. Good. But typing '.' after '0'? '0.' — fine.\n\nHmm, what about backspace when current is result ('isNewCalculation' true)? E.g. 2+3= gives '5', isNewCalculation=true. Backspace → current '0'? current.length===1 → '0'. isNewCalculation stays true. Then pressing digit replaces. Fine.\n\nAnother: backspace on a single-char string '0' → '0'. fine.\n\nEdge case: current = '错误'? Not applicable since auto-clear.\n\nWhat about deleting when current is \"\" — can't happen.\n\nHmm, potential subtle defect: backspace leading zeros? e.g. input '5', backspace → '0'; then '0'? Fine.\n\nAnother potential backspace defect: after `2 + 3 =` → 5, backspace → \"0\" ok.\n\nLet's think about `-5`? Not easily input: '-' at start: inputOperator('-') with isNewCalculation true → history = \"0 - \", current stays '0'. That's R5, out of scope.\n\nR9.1: Errors for div by zero, sqrt of negative, log of non-positive, factorial domain error, unmatched parentheses, empty expression or illegal syntax should show error, not wrong result or crash.\n\nImplementation calculate(): history = current; expression; evaluate; if isNaN or !isFinite → throw → current='错误'. So division by zero: Function('return (5/0)') → Infinity → !isFinite → '错误'. Good, shows error.\n\nNegative sqrt: Math.sqrt(-4) → NaN → but wait, does the NaN get caught? evaluateExpression returns NaN, then isNaN check → throws → '错误'. Good.\n\nlog(0): Math.log10(0) = -Infinity → !isFinite → '错误'. log(-5) → NaN → '错误'. Good.\n\nFactorial domain error: factorial(-3) returns NaN → '错误'. But how to input negative factorial? Not really possible via buttons in scope? R7. But R9.1 mentions factorial domain error; we can test `0.5 n!`: inputFunction('factorial') → \"factorial(\" then need to close paren. Hmm, pressing n! button inserts \"factorial(\". User must type `)` to close. Then `factorial(0.5)` → loop `for i=2; i<=0.5` doesn't run → result 1. factorial(0.5) returns 1, which is a wrong value (R7.2 defect). But that's R7 out of scope... Actually R9.1 lists 阶乘定义域错误 should show error. Hmm, factorial of non-integer returning 1 is a domain error not producing an error — this is arguably in R7.2 and R9.1. The scope says only report defects under R8.1-R9.4. R9.1 includes \"阶乘定义域错误...应显示错误\". So I could report: n! on non-integer returns 1 instead of error. But is it \"阶乘定义域错误\" case? Yes, 0.5! is a domain error per R7.2/R9.1. Hmm, but the prompt says to focus on 清除语义与错误态恢复 with R8/R9 clauses. R9.1 covers it. I'll consider including it, but primary defects should be R8.2 and R9.3/R9.4.\n\nEmpty expression: press `=` with current '0' → 0, no error needed (0 is legal). Empty expression case: hmm, can we get an empty expression? Press AC then '=' → 0. That's fine, not error. What about `5 + ` then `=`? expression \"5 + \" → Function('return (5 + )') → SyntaxError → catch → throw '计算错误' → catch in calculate → '错误'. Good.\n\nUnmatched parentheses: \"(5+3\" → invalid syntax → '错误'. Good.\n\nWhat about \"()\"? pressing '(' then ')' → current = \"()\" → SyntaxError → error. Good.\n\nWhat about \"5+\" → error. Good.\n\nWhat about `sin()` — can't happen since \")\" after \"sin(\" → \"sin()\" → the regex requires at least 1 char `[^)]+` so doesn't match; expression \"sin()\" → SyntaxError → '错误'. Good.\n\nHmm, but what about lone operator like just pressing operator at start `+`: inputOperator('+') with isNewCalculation true → history = \"0 + \", current = '0'. Then '=' → 0+0=0. Not error.\n\nR9.2: Error messages should distinguish common error causes (e.g. division by zero vs domain error), not all the same vague message.\n\nImplementation: all errors become '错误' — single message. So R9.2 defect: div by zero, sqrt(-4), log(-1) all show '错误'. This is a defect.\n\nR9.3: After error, next input should start a new legal calculation; \"错误\" must not be used as an operand; history must not contain illegal text like \"错误2\" \"错误 *\".\n\nImplementation: on error, current='错误', isNewCalculation=true, and setTimeout(clearAll, 2000). After error, pressing a digit: inputNumber → isNewCalculation true → current = num. Good. But pressing an operator after error: inputOperator with isNewCalculation true → history = '错误' + ' op ' → history becomes \"错误 + \"! And current stays '错误'. Then typing 5 → isNewCalculation false → current = \"错误5\"! Then '=' → history = \"错误5\", evaluate → error again. That's an R9.3 defect: \"错误\" used as operand.\n\nWait: after error, isNewCalculation = true, current = '错误'. Press '+': inputOperator: isNewCalculation && operator not paren → history = this.current + ' + ' = \"错误 + \". current unchanged = '错误'. isNewCalculation = false. Then press '5' → current = '错误5' → then '=' → history = '错误5', error again. So yes, \"错误5\" appears. Defect R9.3.\n\nBut careful: there's the 2-second auto-clear! After error, after 2000ms clearAll() runs which resets current='0', history='', isNewCalculation=true. So tests must happen quickly within 2s after error. In tests, actions occur quickly (each click ~ some ms). But might be risky if slow. Hmm — Playwright clicks take maybe 20-50ms each. Within 2s should be fine. But to be robust, I could keep sequences short. Actually the auto-clear is itself a defect for R9.4.\n\nAlso note: the timer fires 2s after error regardless of subsequent actions! So if user starts typing new digits at t=0.5s, at t=2s the state gets wiped. That's another aspect.\n\nR9.4: Error message should persist until next keypress, not auto-clear without user action.\n\nImplementation: setTimeout 2000ms → clearAll. So after 2s, current becomes '0' and history cleared without any user action. Defect R9.4. Test: trigger error, wait 2200ms, state should still be '错误'... but wait, the timer to clearAll — after clearing, current='0'. Expected per R9.4: error remains until user presses a key. So test: error → wait 2200 → state.current should be '错误'. It will be '0' → FAIL → evidence.\n\nAlso R9.4 combined with R9.3: after error, user's new input then at 2s gets wiped: e.g. error, then click '5' (current '5'), wait 2200 → current becomes '0'. That's still R9.4-ish (auto clearing without user action). But maybe report separately as part of R9.4.\n\nNow, another R9.3 check: after error, typing a digit starts new calculation — that works. What about pressing CE or digit? Let's check history after error: history set to the erroneous expression e.g. \"5 ÷ 0\". Then error. Then user types '7' → current '7', history remains \"5 ÷ 0\" until '='. Then '=' → history = \"7\". So history doesn't contain illegal text in this path. But via operator path it does.\n\nLet me check another R9.3: after error, pressing '(' → inputOperator('(') with isNewCalculation true → current === '0'? no, current='错误'. So else branch: this.current += '(' → \"错误(\" ! Then digits → \"错误(5)\". Defect too. Same root.\n\nSo test for R9.3: error via 5 ÷ 0 =, then click '+', then '5', then '=', check state.current/history not containing '错误'. Let's compute: after error current='错误'. click '+' → history \"错误 + \", current '错误'. click '5' → current '错误5'. '=' → history = '错误5' → evaluateExpression → evaluateFunction → replace... \"错误5\" → Function returns → SyntaxError? \"错误5\" — 错误 is an identifier (valid JS identifier in unicode!), and '错误5' is identifier 错误5 → ReferenceError → caught in evaluateExpression → throw '计算错误' → calculate catch → current = '错误'. So history = \"错误5\" and current '错误'. Hmm the state.current stays '错误' which coincidentally is fine, but history shows \"错误5\". Good evidence.\n\nActually wait: does the assert need to check history? Requirement: 历史区不得出现\"错误2\"\"错误 *\"这类非法文本. So we check history text.\n\nAlso check: after error, pressing digit → new calc works. Test: 5 ÷ 0 = → error; click '6', '+', '3', '=' → should be 9. Let's trace: error, current='错误', isNewCalculation=true. click '6' → current='6', isNewCalculation=false. '+' → current = '6 + '. '3' → '6 + 3'. '=' → history='6 + 3', result 9. current '9'. Good — this passes (assuming within 2s). So the \"next input starts new legal calc\" part works for digits. Only the timing risk: total clicks ~4, fast. OK.\n\nNow R8.1 AC: check AC clears current, history and pending op. Test: 5 + 3, then AC → current '0', history ''. Then check that after AC, '7' '=' → 7 (no pending op). Also after result, AC → history ''. Let's verify: after calculation, history = expression. clearAll sets history=''. Good. So AC passes.\n\nHmm but wait — AC after error? Covered in R9.3/R9.4.\n\nAnother R8.1 subtlety: pending operation — e.g. 5 + then AC → current '0', history '' — then '3' '=' → 3. Good.\n\nR8.2 CE: also check that CE clears only the current operand. Defect as found. Also test: `12 + 34`, CE → current should be \"12 + \" (or at least retain \"12 +\") and typing '5' '=' → 17. Actual: current '0', then '5' '=' → 5.\n\nHmm what's the expected display after CE for \"12 + 34\"? Requirement: CE only clears the current operand, keeping previous operator and operand; after clearing should be able to continue input and complete original operation. So expected final result 12+5 = 17. Actual 5. Definitely a defect.\n\nAlso CE with simple operand: '123' then CE → '0' — correct.\n\nHmm, also check: CE after error — not specified.\n\nAnother R8.2 aspect: after CE, can you continue typing without those issues? e.g. `8 × 9`, CE, `3`, `=` should be 24. Actual: 3.\n\nNow R8.3 backspace. Let's think about possible defects. `deleteLast()` with current \"5 + 3\" → \"5 + \". Then pressing '=' → \"5 + \" → error? That's expected-ish (incomplete expression). Requirement doesn't say.\n\nHmm, what about backspace on history? Not required.\n\nWhat about backspace on multi-char like '12.5' → '12.' → '12' → '1' → '0'? Fine.\n\nBut consider deleting in expression with parentheses: \"sin(30)\" → backspace removes ')' → \"sin(30\" → '=' → error. Expected per R8.3.\n\nPotential R8.3 defect: current is '错误' (length 2) → backspace → '错' (single char garbage). Hmm, is that a defect? Requirement R8.3: 删除当前输入的最后一个字符; 输入为空或只剩一个字符时回到 0. '错误' isn't user input. Eh. Actually could be considered part of R9.3's \"错误 not treated as operand\". But after backspace the 2s timer clears anyway. I'll skip that, or could test: error then backspace → '错' weird. Hmm, risky to report. Let's think: is it clearly violating? R8.3 says delete current input's last char. Error message isn't input. And R9.4 says error message persists until next keypress — a keypress happened (backspace). So ambiguous. Skip.\n\nAnother R8.3 case: leading '0' handling? Input '0' then '5'? Not in scope.\n\nHmm, but there might be a subtle R8.3 defect: backspace when current has length 1 but is '0'... fine.\n\nWhat about after '=' result '5', backspace → '0', and isNewCalculation stays true → typing '3' → '3'. Fine.\n\nNow consider backspace across a function: \"√(9\" ... eh.\n\nLet me reconsider: could there be a defect in deleteLast when current is a single character that's part of multi-char? No.\n\nSo R8.3 seems fine. Maybe test some cases to confirm they pass.\n\nNow let's think about R9.1 more: \"空表达式或语法非法时，应显示错误\". Pressing '=' on initial state: current='0' → 0. Fine.\n\nHmm, what about a case where an error should occur but the calculator shows a wrong result instead? Let's look for such.\n\n- Division by zero: 5 ÷ 0 → Infinity → !isFinite → error. What about 0 ÷ 0 → NaN → error. Good.\n- sqrt(-4): how to input negative? '-' at start: inputOperator('-') with isNewCalculation true sets history=\"0 - \" and current stays '0'. Hmm, so how does one enter -4? Per R5.1 it's a defect (out of scope). But we can do `(` `-` `4` `)` `√`? Wait order: function first. Let's do: '√', '(', '-', '4', ')', ')'? Let's trace.\n\nActually let's do: click '√' → inputFunction('sqrt') with isNewCalculation true → current = 'sqrt('. Then '(' → operator '(' → current isn't '0' and not newCalc → current = 'sqrt((' . Then '-' → inputOperator('-') → current += ' - ' → \"sqrt(( - \". Then '4' → current==='0'? no → \"sqrt(( - 4\". Then ')' → \"sqrt(( - 4)\". Then ')' → \"sqrt(( - 4))\". Then '=' → evaluateFunction: replace /sqrt\\(([^)]+)\\)/ → matches \"sqrt(( - 4)\" inner \"( - 4\" → wait [^)]+ matches \"( - 4\" up to first ')'. Then evaluateExpression(\"( - 4\") → hmm \"( - 4\" unbalanced → SyntaxError → caught → throw '计算错误'. Ugh. So that would give error anyway for the wrong reason. Hmm.\n\nAlternative: use × -: '4' '×' then '-' → current = \"4 × - \"? Let's see: '4' → '4'. '×' → inputOperator('*') → \"4 * \" (displayed \"4 × \"). '-' → inputOperator('-') → \"4 × - \"? wait: current += ' - ' → \"4 × - \". Then '4' → \"4 × - 4\" → '=' → 4 * -4 = -16. Good, that's valid.\n\nTo get sqrt of negative: press '√' first then... Let's try: '√' → 'sqrt('. Then '4'? → \"sqrt(4\". To get negative inside, we need a minus right after '(' : '-' → inputOperator('-') but current is 'sqrt(' — not '0' and not newCalc → current += ' - ' → \"sqrt( - \". Then '4' → \"sqrt( - 4\". Then ')' → \"sqrt( - 4)\". Then '=' → replace /sqrt\\(([^)]+)\\)/ → capture \" - 4\" → evaluateExpression(\" - 4\") → Function('return ( - 4)') → -4 → Math.sqrt(-4) = NaN → returns \"NaN\" string → expression \"NaN\" → Function → NaN → isNaN → error. \n\nSo test: √ ( 4 → sqrt(4 → - → sqrt( - → 4 → ) → sqrt( - 4) → '=' → error. Let's verify the exact click sequence: ['√', '-', '4', ')', '=']. After '√': current='sqrt(' . After '-': current='sqrt( - '. After '4': \"sqrt( - 4\". After ')': \"sqrt( - 4)\". After '=': error. Expected: error shown. Yes → '错误'. Passes R9.1.\n\nHmm wait: does the display show current as 'sqrt(' or '√('? inputFunction sets current = func + '(' where func = 'sqrt' → 'sqrt('. OK. Doesn't matter.\n\n- log of non-positive: 'log', '-', '5', ')', '=' → log( - 5) → Math.log10(-5) = NaN → error. Good. Or simpler: 'ln', '0', ')', '=' → Math.log(0) = -Infinity → error. Good.\n- log(0): log, 0, ) , = → Math.log10(0) = -Infinity → !isFinite → error. Good.\n\n- Factorial domain: '0', '.', '5', 'n!' → current: '0' → inputNumber('0'): isNewCalculation true → current='0', isNewCalculation=false. '.' → current '0' && num === '.' → hmm: `if (this.current === '0' && num !== '.')` false for '.', so else: current += '.' → '0.'. '5' → '0.5'. 'n!' → inputFunction('factorial') → current = \"0.5factorial(\" ! (since isNewCalculation false → append). Then need ')' → \"0.5factorial()\" → regex factorial\\(([^)]+)\\) requires 1+ chars → doesn't match → Function(\"0.5factorial()\") → SyntaxError → error. Hmm.\n\nTo evaluate factorial properly we need the pattern: 'n!' then number then ')'. E.g. 'n!' → 'factorial(' , '3', ')' → 'factorial(3)' → 6. For 0.5: 'n!' '(' 0 . 5 ')'? That'd be factorial((0.5)) — regex [^)]+ matches \"(0.5\" → evaluateExpression(\"(0.5\") → error. Hmm.\n\nSo factorial with non-integer: 'n!', '0', '.', '5', ')' → 'factorial(0.5)' → loop not run → returns 1 → result 1. So '=' → 1. Expected per R9.1: error (definition domain). This is a real defect: factorial(0.5) = 1 instead of error. Per R7.2 and R9.1. Since R9.1 explicitly mentions 阶乘定义域错误, I can report it. But careful: R7.2 is out of scope explicitly (\"只报告这些条款下的缺陷\": R8.1-R9.4). R9.1 includes 阶乘定义域错误 → reporting under R9.1 seems legit. Hmm, but the negative factorial: factorial(-3) returns NaN → error. Can we input factorial(-3)? 'n!', '-', '3', ')' → 'factorial( - 3)' → regex capture \" - 3\" → -3 → NaN → error. Good.\n\nLet's test factorial(0.5) → 1. Is that in-scope? I'd say yes as R9.1. But risky: would an evaluation consider it out-of-scope? The task says \"只报告这些条款下的缺陷：R8.1, R8.2, R8.3, R9.1, R9.2, R9.3, R9.4\" and R9.1 explicitly lists 阶乘定义域错误. I'll include but maybe with careful wording tied to R9.1. Hmm, \"宁缺毋滥\" — but this seems reasonably in scope. Let me weigh: also large factorial overflow (R7.3) 171! → Infinity → error, fine.\n\nActually, hmm. There's a risk with the factorial-non-integer: the requirement R9.1 says \"阶乘定义域错误...应显示错误\" — the definition domain of factorial is non-negative integers, so 0.5 is a domain error. I'll include it as a defect with moderate confidence. Actually, let me reconsider — since the instructions emphasize R8/R9 scope, and R9.1 lists it explicitly, I'll include. But I should double check what 0! and 5! do (they pass).\n\nWait, also careful about the 2-second timer: after an error, if the timer fires, state resets. For tests that check error display, we must check immediately (fine).\n\nBut there's a hazard: tests that trigger error then do more clicks — the timer could fire mid-test if the test takes >2s. Each click in Playwright is fast (~30-100ms). Should be fine. But one thing: the runner opens a fresh page per test, so no cross-test contamination.\n\nHmm, another hazard: in a test where I wait 2200ms after an error, then check state. Fine.\n\nNow also R9.4: 错误提示应保持到用户下一次按键. Test: 5 ÷ 0 = → '错误'; wait 2300ms; state.current should still be '错误' (and history perhaps). Actual: '0', history ''. Defect.\n\nAlso: after error, if user presses a key quickly (e.g. '7') then waits past 2s, state gets wiped. Test: 5 ÷ 0 = → error; click '7'; wait 2300 → current should still be '7' (user started new calc). Actual '0'. That's also R9.4 (auto clearing). Might be a separate aspect; I could report as additional evidence in same defect or a second defect \"定时清空会抹掉用户新输入\". I'll include as one defect with two evidence tests, or two defects. Let me make it one defect R9.4 with two evidence cases? The defect structure has evidence array with test names. I'll put both tests in the same defect as evidence names.\n\nActually careful: after error at t=0, click '7' at t~0.2 → current='7', isNewCalculation=false. Then wait 2300 → clearAll → current='0'. Then state '0'. Yes.\n\nNow R9.2: distinct error messages. Test: division by zero → '错误'; sqrt(-4) → '错误'; ln(0) → '错误'; factorial(0.5)... All identical '错误'. Defect R9.2.\n\nNow, more R8/R9 checks that might reveal additional defects:\n\nR8.1 AC after error: error then AC → current '0', history ''. But the pending timer still fires later (harmless). Fine.\n\nWhat about AC not clearing history when...? clearAll clears history. Good.\n\nHmm, what about R8.1 \"待处理运算\" — after '=' result then operator then AC? trace: 2+3= → 5, history \"2 + 3\", isNewCalculation=true. Then operator '+': history = \"5 + \" (current + op) — wait, in inputOperator with isNewCalculation true: `this.history = this.current + ' ' + operator + ' '` → history = \"5 + \", current stays '5'. So continuous operation uses history for the pending op. Then AC → current '0', history ''. Then press '4' and '=' → 4. Good.\n\nHmm interesting: in continuous op mode, current stays '5' and next digit input: isNewCalculation false after operator → inputNumber('4'): current === '0'? no → current = \"5\" + \"4\" = \"54\"! That's R2.2 defect (out of scope). Wait let's re-trace: 2+3= → current='5', isNewCalculation=true. Press '+': isNewCalculation true → history = \"5 + \"; isNewCalculation = false; current stays '5'. Press '4': inputNumber: isNewCalculation false, current='5' !== '0' → current = '54'. Then '=' → history='54', 54. Yeah that's R2.2 defect, out of scope. Ok not my scope.\n\nNow R8.2 CE deeper: Also check CE on the second operand while isNewCalculation true? e.g. after result, CE. Not important.\n\nAnother CE aspect: \"CE 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数\". Test variants:\n1. `5 + 3` CE → expect expression \"5 + \" retained; type '4' '=' → 9. Actual 4.\n2. `12 + 34` CE → '5' '=' → 17. Actual 5.\nAlso maybe test that after CE with operator, history isn't required.\n\nAlso is there an issue where CE when current is '0' at initial state? fine.\n\nNow let me also check R8.2 alternate interpretation issue: since the implementation always resets the whole expression, that's clearly a defect.\n\nLet me also consider: does CE clear history? In implementation CE doesn't touch history. Requirement doesn't say CE should clear history. But consider: 5 + 3 = → 5, history \"5 + 3\". Then CE → current '0', history \"5 + 3\" retained. That's fine per requirement? CE only clears current input, retains history. Probably fine.\n\nNow R9.3: also test that error isn't used as operand in another way: after error, press '(' then '2' ')' '=' → \"错误(\" ... Let's trace: error, current='错误', isNewCalculation=true. '(' → inputOperator('('): condition `this.isNewCalculation && operator !== '(' && operator !== ')'` is false (operator is '(') → else: operator==='(' → `if (this.current === '0' || this.isNewCalculation)` → isNewCalculation true → current = '(' . Oh! It resets to '(' — no contamination. Good. So '(' works fine after error.\n\nAnd operator + digit path contaminates. Also pressing ')' after error: current = \"错误)\" → error again.\n\nSo the main R9.3 defect: operator after error produces \"错误 + \" in history and \"错误5\" current.\n\nLet's also check digit after error works (pass). And '=' after error? current='错误' → '=' → error again, history='错误'. Hmm history \"错误\" — mild. Not really requiring report.\n\nNow, could there be a further R9.3 defect: after error, history shows the erroneous expression, that's fine.\n\nAnother thing: R9.1 — 括号不匹配: \"(5+3\" → ')' missing → let's trace: '(' → current='(' (since isNewCalculation true, current '0' → '('), isNewCalculation=false. '5' → inputNumber: current='(' !== '0' → '(' + '5' = '(5'. '+' → '(5 + '. '3' → '(5 + 3'. '=' → evaluateExpression → Function('return ((5 + 3)') → SyntaxError → catch → throw → '错误'. Good.\n\nExtra ')' : '5', '+', ... hmm ')' after digits: '5' ')' → \"5)\" → '=' → SyntaxError → error. Good.\n\nEmpty expression: can we press '=' at initial? gives 0. What about delete everything: '5' then '⌫' → '0' → '=' → 0.\n\nHmm what about \"5 +\" then '=': \"5 + \" → SyntaxError → error. Good.\n\nNow think about R9.1 with an empty expression after CE: CE → '0' → '=' → 0 (not error). That's OK-ish since 0 is a valid expression.\n\nHmm, actually R9.1 might have a real defect: is there a case where a syntax-invalid expression yields a number? E.g. \"2 + × 3\"? inputOperator('*') after '+' → \"2 + * 3\"? Let's see: '2' → '2'; '+' → '2 + '; '×' → inputOperator('*') → current += ' * ' → \"2 + * \" → then '3' → \"2 + * 3\" → '=' → SyntaxError → error. Fine.\n\nWhat about implicit multiplication producing weird? out of scope.\n\nSo the R9.1 defect is only the factorial non-integer giving 1. Let me double-check factorial(0.5) trace precisely, with the button 'n!'.\n\nClick sequence: 'n!', '0', '.', '5', ')', '='.\n- click 'n!' → inputFunction('factorial'): isNewCalculation true → current = 'factorial('. isNewCalculation=false.\n- click '0' → inputNumber('0'): isNewCalculation false; current === '0'? no ('factorial(') → current = 'factorial(0'.\n- click '.' → current='factorial(0.'.\n- click '5' → 'factorial(0.5'.\n- click ')' → inputOperator(')') → current += ')' → 'factorial(0.5)'.\n- click '=' → history='factorial(0.5)'; evaluateExpression → evaluateFunction: replace constants: no π; 'e'? 'factorial(0.5)' — does it contain 'e'? No 'e' in \"factorial(0.5)\". OK good. Actually wait — replace(/e/g, Math.E) — \"factorial\" contains no 'e'. Good. Then factorial regex matches \"factorial(0.5)\" → evaluateExpression(\"0.5\") → 0.5 → factorial(0.5): n<0? no; n===0||n===1? no; loop i=2; i<=0.5 false → returns 1. Result 1. So current = '1'. Expected error. Defect (R9.1 / R7.2).\n\nAlso 5.5! : 'n!','5','.','5',')','=' → factorial(5.5) → loop i=2..5 → 120. So \"5.5! = 120\". Definitely a domain error returning arbitrary value. Test with 5.5 to be more obvious. Expected: error; actual 120.\n\nHmm, but wait — is this in scope? Task scope R8/R9, R9.1 includes 阶乘定义域错误. Yes, I'll report it as R9.1 defect. Evidence test name.\n\nAlso large factorial: 171! → Infinity → error. Passes; maybe test as a passing case? Not needed for scope; R7.3 out of scope. Skip.\n\nNow let me think about whether there are other R9.1 defects: negative numbers / division... Let me think about `1 ÷ 0` and also `0 ÷ 0` and `x^y` cases. `0^0`? 1. fine.\n\nWhat about `tan(90)` → huge number 1.6e16 → finite → no error. Fine (not in scope).\n\nWhat about `√(-4)` computed with `'-'` inside? Did that. Also `log(-1)`.\n\nNow potential R9.1 issue with \"语法非法时，应显示错误，而不是错误结果\": Let's think about expressions where the regex-based function substitution replaces wrongly and yields a number. For instance \"sin(30) \" fine.\n\nWhat about `2 + 3 )` → \"2 + 3)\" SyntaxError → error. Good.\n\nWhat about empty function \"sin(\" then ')': \"sin()\" → not matched → SyntaxError → error. Good.\n\nWhat about \"log()\" etc. fine.\n\nNow the potential big one: does the calculator show error for a non-finite intermediate? E.g. \"1 ÷ 0 × 2\"? expression \"1 / 0 * 2\" → Infinity*2 = Infinity → error. Fine.\n\nWhat about \"0 × (1 ÷ 0)\"? → NaN → error. Fine.\n\nOK.\n\nNow, R9.4 also: \"错误提示应保持到用户下一次按键，不应在用户未操作时自动清空\". Defect confirmed.\n\nAdditionally, the auto-clear wipes history too, and if the user is mid-new-input it wipes it. Fine.\n\nAre there any other R8.3 defects? Let me look for something subtle: deleteLast when current is \"0.\" → \"0\"? current.length=2 >1 → slice → \"0\". Fine.\n\nWhat about \"5.5\" → \"5.\" → \"5\" → \"0\". Fine.\n\nHmm, what about a negative? Not applicable.\n\nWhat about backspace removing the whole function? e.g. \"sin(\" → \"sin\" → \"si\" → \"s\" → \"0\". safe.\n\nWhat about the current state after backspace on empty: '0' with isNewCalculation possibly true/false, then typing '.'? '0.' fine.\n\nI think R8.3 passes. I'll add tests that pass to demonstrate.\n\nOne more: R8.1 — \"回到初始状态\": after AC, isNewCalculation true, so next digit replaces. Test: 5 + 3 = → then AC → check current '0', history '' → then '9' '=' → 9 (not 59 or something). Also check after an error + AC. And AC mid-expression: '7', '+', '8' → AC → current '0', history ''; then '6' '=' → 6.\n\nHmm wait: '7','+','8' → current \"7 + 8\", history: inputOperator when isNewCalculation false → current += ; history stays ''. So history '' throughout until '='. OK.\n\nNow let's also consider R8.1: does AC reset the angle mode? Not required. Also there's the timer issue: if AC pressed while timer pending... skip.\n\nAnother thought on R9.3: \"错误\"不能被当作操作数参与后续运算. Another path: after error, press 'n!' → inputFunction('factorial'): isNewCalculation true → current = 'factorial(' — clean. Press 'π' → inputConstant: isNewCalculation true → current='π' clean. Press '√' → clean. So only operators and ')' contaminate. Also pressing '.' → inputNumber('.') → isNewCalculation true → current='.' → '=' → error. eh.\n\nSo the operator path is the key defect.\n\nLet's also verify what happens with '错误 + ' then digit then '=' → history \"错误5\" and error. So a test asserting `!state.history.includes('错误')` fails with evidence history='错误5'. And also check current after sequence maybe.\n\nLet me write the defect list:\n\n1. R8.2 — CE 清空整条表达式而非当前操作数 (evidence: ce_keeps_pending_operation, ce_keeps_pending_operation_multi)\n2. R9.2 — 所有错误提示均为同一文案\"错误\"，无法区分原因 (evidence: error_message_division_by_zero, error_message_sqrt_negative, error_message_log_nonpositive) — I'll create tests comparing messages maybe. Let me design a single test that gathers messages for div-by-zero, sqrt(-4), ln(0), and asserts they're distinct. And separate tests for R9.1 correctness of each. To keep evidence names clean: one test `r9_2_error_messages_distinguish_causes` that collects and asserts distinct. Hmm but if it fails in the middle... Use notes for each message. Better: gather all messages via multiple fresh calculations in same page? Can't reset easily without AC — AC works (clearAll). So: 5 ÷ 0 = → note msg1, then AC, √ - 4 ) = → note msg2, AC, ln 0 ) = → note msg3. Then assert all distinct. But wait, the 2s timer after the first error will fire and call clearAll... which happens 2s later; if test is under 2s, timer fires after test ends (page may still be alive; the runner might close page). Risk: the timer firing between steps would call clearAll, which resets current '0' and history — that could interfere if it fires mid-way. If total test time < 2s, first timer fires at ~2s after first error, which might be after the last '=' or during. Hmm risky: if the timer fires after error2 and before step3 actions... Let's estimate: each click ~ tens of ms; 3 sequences of ~5 clicks = 15 clicks ≈ 0.3-1.5s worst case. Timer at 2s from first error could fire and reset state (harmless-ish, since after error current is '错误' and we read it quickly). But if it fires between clicking and reading, we'd read '0' — flaky.\n\nSafer: use separate tests, each triggering one error and reading immediately, and store... but each test is a fresh page, so can't compare across tests in code. However, the assert for R9.2 comparison: I could compare the observed message with the expected distinct messages? Alternative: in one test, do the error, read message, then check message !== '错误'-only? Hmm.\n\nBetter approach for R9.2 test: within a single test, capture div-by-zero message and sqrt message quickly (2 error cycles, ~10 clicks total, likely ~0.5s), then assert they differ. Let's minimize clicks:\n\nDiv by zero: ['5', '÷', '0', '='] = 4 clicks.\nThen need to clear: instead of AC, can we just start a new expression? After error, isNewCalculation = true, so clicking '√' → current='sqrt(' clean. \nsqrt of negative: ['√', '-', '4', ')', '='] = 5 clicks. Wait but careful: history from previous... irrelevant. But the timer: first error at t≈T1, timer fires at T1+2000. Second sequence takes maybe 5 clicks * 50ms = 250ms. So we read msg2 at ~T1+300ms. Then assert. Total < 2s. Reasonably safe. But there's still a residual flakiness risk if the machine is slow. Click speeds in Playwright: `click` with actionability checks maybe 50-150ms each. 9 clicks could be ~1.5s worst case. Hmm.\n\nAlternative safer: put the two error readings in separate tests and assert each message equals expected (e.g. expect div-by-zero message to contain \"除\" or \"0\"?). But requirement R9.2 says messages should distinguish causes — asserting distinct messages is the direct check. I could do both: separate tests for each error (fast, low flake) each asserting something about the message, plus one combined test.\n\nActually maybe better: in the combined test, read messages immediately after each error, and use h.wait? no.\n\nI think a reasonable design: separate tests for each error case asserting error shown (R9.1), and one test asserting the two messages differ (R9.2). For robustness in the combined test, minimize clicks: div-by-zero (4 clicks) then sqrt-negative (5 clicks). Risk acceptable.\n\nAlternatively, for the domain-error message: use 'ln','0',')','=' (4 clicks) → log(0) = -Infinity → error. So: ['5','÷','0','='] (4) + ['ln','0',')','='] (4) = 8 clicks. That's fine.\n\nThen assert msg1 !== msg2. Since both are '错误', FAIL with notes.\n\n3. R9.3 — 错误后按运算符会把\"错误\"当作左操作数 (evidence: r9_3_error_used_as_operand_with_operator)\n4. R9.4 — 错误提示 2 秒后自动清空 (evidence: r9_4_error_persists_until_keypress, r9_4_error_autoclear_erases_new_input)\n5. R9.1 — 阶乘定义域错误（非整数）不报错，返回任意值 (evidence: r9_1_factorial_non_integer_domain_error)\n\nShould I include defect 5? Let me think again about scope risk. The task says scope: R8.1-R9.4 defects only. R9.1 explicitly includes 阶乘定义域错误. The defect is real. I'll include it. Hmm, but the \"重点提示\" mentions covering 除零、负数开方、非法对数、括号不匹配 etc. Factorial domain error is listed in R9.1. Include.\n\nShould I also report the auto-clear as a defect under R9.1? No, R9.4 covers it.\n\nAny other defects in R8? Let's re-examine deleteLast for a possible edge: \"输入为空或只剩一个字符时回到 0\". Implementation: length>1 slice; else '0'. So single char → '0'. Correct.\n\nWait — edge case: current = '0' after backspace, but isNewCalculation might be false and current === '0'; then typing digit replaces. Good. Typing '.' gives '0.'. Good.\n\nHmm what about backspace on a multi-char expression ending in \"5 + \" → \"5 +\" → \"5 \" → \"5\" → \"0\". Deleting trailing space shows \"5 \" — arguably a display oddity but \"按常规安全处理\" passes.\n\nWhat about: backspace after result: '2','+','3','=' → current '5', isNewCalculation true; '⌫' → '0'. Then '7','=' → 7. Fine.\n\nAlright, R8.3 pass tests.\n\nNow, another R8.1 check: is history cleared by AC? Yes. Is pending op cleared? Yes. Test passes.\n\nHmm, one more R8.1 subtlety: AC while a 2-second error timer pending → after AC, timer fires and clears again. Harmless.\n\nLet me now also double check R9.3 test with the digit path (should pass): error → '6' '+' '3' '=' → current '9'. But careful with the timer: 2s from error. Clicks: 5÷0= (4 clicks) then 6,+,3,= (4 clicks) = 8 clicks. If it takes > 2s, the timer would fire after error and wipe '6'+... → state mismatch. Risk. I could instead trigger the error then immediately click digits. Similarly the R9.4 test with wait(2300) is definitive.\n\nTo reduce flakiness, keep click counts minimal. Or use `h.pressKey` / `h.typeKeys`? typeKeys sends keys sequentially; probably faster. But requirement says tests via interface. Keyboard is fine for R9? Keyboard is R10, arguably fine but click is the safest baseline. Hmm, but keyboard input for '÷' etc. isn't mapped. I'll use clicks; they should be fast enough (Playwright click on a visible button is ~20-50ms typically, plus h.clickMany probably loops). 8 clicks ≈ 400ms typical. Acceptable.\n\nNow let me write the tests (max 40).\n\nTest list:\n\nR8.1:\n1. `ac_resets_all_after_calculation`: 2 + 3 = → current '5', history '2 + 3'; click AC → current '0', history ''; then '7' '=' → current '7', history '7'.\n   Wait: after AC, isNewCalculation true → '7' → current '7' → '=' → history '7', current '7'. Good.\n2. `ac_clears_pending_operation`: '7', '+', '8' → current '7 + 8'; AC → current '0', history ''; then '6', '=' → 6.\n   Hmm '=' with current '6' → history '6', current '6'. Good. Actually better to test that pending operation is gone: '6' then '=' gives 6, not 15.\n3. `ac_clears_history_after_result_and_error`: 8 × 2 = → 16; then AC → '0'; error case: 5 ÷ 0 = → '错误'; AC → current '0', history ''. Careful: after error, AC works. But timer pending; after AC immediately read → '0'. Fine. But better split: keep test 1 for result-history and this for error+AC.\n   Actually the timer: error at t, AC at t+~0.2s → state '0'. Then test ends. Fine.\n\nR8.2:\n4. `ce_keeps_pending_operation`: '5', '+', '3' → current \"5 + 3\"; CE → note current; expected current '5 + ' (retain) — what exactly should current display be? Per implementation-only option \"5 + \" or \"0\" with pending? Requirement: \"只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数\". A calculator might show \"5 + \" and then type 4 → 9. To avoid over-constraining display, assert final result: after CE, type '4', '=' → expect 9. And note the intermediate current.\n   Actual: current '0' → type '4' → '4' → '=' → 4. FAIL. Good.\n5. `ce_keeps_two_digit_operand`: '1','2','+','3','4' → current \"12 + 34\"; CE; '5','=' → expect 17. Actual 5.\n6. `ce_on_single_operand_clears_display`: '1','2','3' → CE → current '0'; then '4','5' → '45'; '=' → 45. Should pass. Note: after CE, isNewCalculation false, current '0' → '4' replaces → '4' → '5' → '45'. Yes passes.\n7. Maybe `ce_clears_second_operand_only_not_operator`: covered by 4. Maybe also test CE keeps history? Not required. Skip.\n\nAdditional: `ce_during_operator_entry`? e.g. '5', '+' then CE → current should be '0' but keep '5 + ' pending; then '4' '=' → 9? Hmm, ambiguous. Requirement says CE clears current operand (which is empty) keeping operator and operand. That means after '5','+' and CE, '4' '=' should be 9. Actual: CE → '0'; '4' → '4'; '=' → 4. Also a defect but same root. I could add as evidence — it strengthens. But careful: expected semantics? After pressing operator, the pending \"5 +\" exists; CE clears the empty current entry; typing 4 then '=' → 9. Yes, that's the natural reading. I'll include as a second evidence for the same defect... Actually test 4 covers it well enough. I'll include this one too as it's a distinct scenario, mild risk. Let me include: `ce_after_operator_then_digit_gives_sum`. Hmm, some calculators after `5 +` and CE then 4 = give 9. Yes I'm fairly confident. Include.\n\nR8.3:\n8. `backspace_deletes_one_char_at_a_time`: '1','2','3' → '123'; ⌫ → '12'; ⌫ → '1'; ⌫ → '0'; then '7' → '7'; '=' → 7. Wait: isNewCalculation false after inputs; after backspaces current '0'; '7' → current==='0' → '7'. '=' → 7. Passes.\n9. `backspace_to_single_char_then_zero`: '9' → '9'; ⌫ → '0'; then '⌫' again → '0'. And typing '5','=' → 5. And check '⌫' on '0' stays '0'.\n10. `backspace_in_expression_removes_last_operand_char`: '5','+','1','2' → current \"5 + 12\"; ⌫ → \"5 + 1\"; ⌫ → \"5 + \"; note; then '4' → \"5 + 4\"; '=' → 9. Let's check backspace of \"5 + \" → slice → \"5 +\" then next ⌫ → \"5 \" then... I stop at \"5 + \". Trace: \"5 + 12\" (6 chars) → \"5 + 1\" → \"5 + \" → then '4' → current += '4' → \"5 + 4\" → '=' → 9. Good, passes.\n11. `backspace_after_result`: '2','+','3','=' → '5'; ⌫ → '0'; '8','=' → 8. Passes.\n12. `backspace_decimal_and_function`: '.'? Let's do '1','.','5' → '1.5'; ⌫ → '1.'; ⌫ → '1'; '⌫' → '0'. Fine, maybe merge into 8/9. Include as separate small test maybe unnecessary. Skip to save budget? We have 40 max, plenty. I'll include a small test for backspace on function char: 'sin' → current 'sin(' ; ⌫ → 'sin'; ⌫ → 'si'; hmm 'sin(' length 4 → 'sin' → 'si'. Then reaching '0'. Note. Passes.\n\nR9.1:\n13. `r9_1_division_by_zero_shows_error`: '5','÷','0','=' → current should be an error text; assert current === '错误'? Better: assert it's not a numeric wrong result. What should we assert? Requirement: should show error. The implementation shows '错误'. Assert current matches /错误|error|Error/ maybe, or assert not equal to 'Infinity'/'NaN'. I'd assert /错误|error/i.test(current) for a general pass, plus note. Also note history. Actually to be strict per R9.1 we just need an error shown. Let's assert /错误|error|Error|除/.test(...). Hmm keep simple: assert.notEqual(current, 'Infinity'); assert.notEqual(current, 'NaN'); assert.ok(/错误/i.test(current)) but if the implementation used a different word \"Error\" it'd fail wrongly. Use regex /错误|error/i.\n14. `r9_1_zero_divided_by_zero_shows_error`: '0','÷','0','=' → error.\n15. `r9_1_sqrt_negative_shows_error`: '√','-','4',')','=' → error. Check display after error.\n16. `r9_1_log_of_zero_shows_error`: 'ln','0',')','=' → error.\n17. `r9_1_log_of_negative_shows_error`: 'log','-','3',')','=' → log( - 3) → evaluateExpression(' - 3') → -3 → Math.log10(-3) = NaN → 'NaN' string in expression → Function → NaN → isNaN → error. Good.\n18. `r9_1_unmatched_open_paren_shows_error`: '(', '5', '+', '3', '=' → error.\n19. `r9_1_unmatched_close_paren_shows_error`: '5', '+', '3', ')' → \"5 + 3)\" → '=' → error.\n20. `r9_1_trailing_operator_shows_error`: '5','+','=' → \"5 + \" → error.\n21. `r9_1_empty_function_shows_error`: 'sin', ')' , '=' → \"sin()\" → error. Hmm trace: 'sin' → current 'sin('; ')' → \"sin()\" ; '=' → evaluateFunction regex doesn't match; expression \"sin()\" → Function('return (sin())') → ReferenceError → caught → throw '计算错误' → error. Good.\n22. `r9_1_factorial_non_integer_shows_error`: 'n!','0','.','5',')','=' → expect error; actual '1'. FAIL (defect).\n    Maybe use 'n!','5','.','5',')','=' → expect error; actual '120'. Use one of them; I'll use 0.5? 5.5 gives clear wrong value 120. Let me use 5.5: assert /错误|error/i.\n    Hmm, but which is more convincing? \"5.5! = 120\" clearly wrong. Use that.\n23. `r9_1_factorial_negative_shows_error`: 'n!','-','3',')','=' → factorial( - 3) → NaN → error. Should pass. Good to include.\n24. `r9_1_valid_calculations_still_work`? Not needed.\n\nR9.2:\n25. `r9_2_error_messages_differ_by_cause`: div0 then ln(0), compare messages, assert not equal. Notes both.\n\nMaybe also compare div0 vs syntax error. Keep the main one and note. Let's have two comparisons? Keep one test with 3 errors: 4+4+? clicks risks time. I'll do two errors per test:\n - test A: div0 vs sqrt negative? sqrt needs 5 clicks. Use div0 vs ln(0): 4+4 = 8 clicks.\n Let's just do one comparison test (8 clicks). Fine.\n\nR9.3:\n26. `r9_3_new_input_after_error_starts_fresh`: '5','÷','0','=' → error; then '6','+','3','=' → expect current '9' and history not containing '错误'. Actual: works? Let's trace: after error, current '错误', isNewCalculation true. '6' → '6'. '+' → \"6 + \". '3' → \"6 + 3\". '=' → history \"6 + 3\", current 9. PASS. Good (this documents pass).\n27. `r9_3_error_not_used_as_operand_after_operator`: '5','÷','0','=' → error; '+', '5', '=' → assert current is error-ish and history doesn't contain '错误'. Actual history \"错误5\" → FAIL. Note both.\n    Also maybe assert that pressing '+' after error should start fresh: expected behavior per R9.3: after error, next input starts new legal calculation; pressing '+' should not produce \"错误 +\". Expected: history/current not containing '错误' after subsequent digits. I'll assert `!/错误/.test(state.history)` and note.\n    What is the \"expected\"? Ambiguous what pressing operator right after error should produce, but definitely not containing '错误'. Also assert current doesn't contain '错误' after typing '5' and '='. Let me assert both: `assert.ok(!state.history.includes('错误'))`. Since actual history is '错误5', fails.\n28. Also test with ')' after error? optional; skip.\n\nR9.4:\n29. `r9_4_error_persists_until_next_keypress`: '5','÷','0','=' → note; wait 2300; state.current should still contain 错误. Actual '0'. FAIL. Also note history after wait.\n30. `r9_4_error_autoclear_wipes_new_input`: '5','÷','0','=' ; then '7' → current '7'; wait 2300 → expected current '7' still; actual '0'. FAIL.\n31. Maybe `r9_4_error_cleared_by_next_keypress`: meaningful - error then pressing AC clears (that's fine). Or error then pressing digit replaces error (works). Test 26 covers.\n\nAlso verify R9.4's \"错误提示应保持到用户下一次按键\" in immediate sense: error shown then no action for 2300ms → test 29.\n\nNow also think about whether AC behaves when a fresh page: initial current '0', history ''. Maybe test initial state (R1.2, out of scope). skip.\n\nLet me now write the test file carefully.\n\nHelper functions inside the file: define `const isErrorText = (t) => /错误|error/i.test(t);`\n\nCareful about clicking: labels must match exactly visible text. Buttons: 'AC','CE','⌫','÷','sin','cos','tan','×','log','ln','√','-','x^y','7','8','9','π','4','5','6','e','1','2','3','(','0','0','.','+','n!','|x|','='.\nNote: 'e' button label is 'e'. And 'π'. '0' appears once. Fine.\n\nNow write tests.\n\n```js\nconst assert = require('node:assert/strict');\n\nconst ERROR_RE = /错误|error/i;\n\nasync function snap(h, label) {\n  const s = await h.state();\n  h.note(label, s);\n  return s;\n}\n\nmodule.exports = [\n  // R8.1\n  {\n    name: 'r8_1_ac_clears_result_and_history',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      let s = await snap(h, 'after_calc');\n      assert.equal(s.current, '5');\n      await h.click('AC');\n      s = await snap(h, 'after_ac');\n      assert.equal(s.current, '0');\n      assert.equal(s.history, '');\n      await h.clickMany(['7', '=']);\n      s = await snap(h, 'after_new_calc');\n      assert.equal(s.current, '7');\n      assert.equal(s.history, '7');\n    },\n  },\n  ...\n```\n\nCareful: `h.state()` returns history as visible text; for empty history element it's ''. Good.\n\nWait, in `after_calc`, history after '=' is '2 + 3'? calculate sets history = current = \"2 + 3\". Yes.\n\nTest ac_clears_pending:\n```js\nawait h.clickMany(['7', '+', '8']);\nlet s = await snap(h, 'before_ac'); // current '7 + 8', history ''\nawait h.click('AC');\ns = await snap(h, 'after_ac'); // '0',''\nawait h.clickMany(['6', '=']);\ns = await snap(h, 'after_6_eq');\nassert.equal(s.current, '6');\n```\nGood: pending op cleared → 6.\n\nHmm, would there be a defect here if pending op retention existed? Not applicable.\n\nTest ac_after_error:\n```js\nawait h.clickMany(['5', '÷', '0', '=']);\ns = await snap(h,'error_state'); assert.ok(ERROR_RE.test(s.current))\nawait h.click('AC');\ns = await snap(h,'after_ac'); assert.equal(s.current,'0'); assert.equal(s.history,'');\n```\nGood.\n\nR8.2 tests:\n\n```js\n{\n  name: 'r8_2_ce_clears_only_current_operand_then_continue',\n  run: async (h) => {\n    await h.clickMany(['5', '+', '3']);\n    let s = await snap(h, 'before_ce');\n    assert.equal(s.current, '5 + 3');\n    await h.click('CE');\n    s = await snap(h, 'after_ce');\n    await h.clickMany(['4', '=']);\n    const s2 = await snap(h, 'after_continue');\n    assert.equal(s2.current, '9'); // 5 + 4\n    assert.equal(s2.history, '5 + 4');\n  },\n}\n```\nWait: after CE, expecting the calculator to keep \"5 + \" and typing '4' → \"5 + 4\"; but what if the implementation after CE is in a mode where next digit replaces the operand — fine, expected result 9 and history '5 + 4'. But should I assert history equals '5 + 4' exactly? Spacing could differ. Just assert current '9'. Keep history assertion loose: maybe skip history. I'll only assert current.\n\n```js\n{\n  name: 'r8_2_ce_two_digit_second_operand',\n  run: async (h) => {\n    await h.clickMany(['1', '2', '+', '3', '4']);\n    ...\n    await h.click('CE');\n    await h.clickMany(['5', '=']);\n    assert.equal(s.current, '17');\n  },\n}\n```\n\n```js\n{\n  name: 'r8_2_ce_after_operator_then_operand',\n  run: async (h) => {\n    await h.clickMany(['5', '+']);\n    await h.click('CE');\n    await h.clickMany(['4', '=']);\n    s; assert.equal(s.current, '9');\n  },\n}\n```\nHmm, careful: '5','+' → current \"5 + \". Then CE → '0' in impl. Then '4' → '4', '=' → 4. Expected 9. This is a valid expectation? \"保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算\" — yes 5+4=9. Include.\n\nBut one risk: after '5', '+' the pending operand is empty; maybe CE should do nothing. Either way '4' '=' should be 9.\n\n```js\n{\n  name: 'r8_2_ce_single_operand_resets_display',\n  run: async (h) => {\n    await h.clickMany(['1', '2', '3']);\n    await h.click('CE');\n    let s = await snap(h, 'after_ce');\n    assert.equal(s.current, '0');\n    await h.clickMany(['4', '5', '=']);\n    s = await snap(h, 'after_new');\n    assert.equal(s.current, '45');\n  },\n}\n```\nTrace: '1' → '1' (newCalc true → '1'); '2' → '12'; '3' → '123'. CE → '0'. '4' → isNewCalculation false, current==='0' → '4'. '5' → '45'. '=' → 45. Pass.\n\nR8.3 tests:\n\n```js\n{\n  name: 'r8_3_backspace_deletes_last_char_then_zero',\n  run: async (h) => {\n    await h.clickMany(['1', '2', '3']);\n    await h.click('⌫');\n    let s = await snap(h, 'after_1_backspace'); assert.equal(s.current, '12');\n    await h.click('⌫');\n    s = await snap(h, 'after_2_backspace'); assert.equal(s.current, '1');\n    await h.click('⌫');\n    s = await snap(h, 'after_3_backspace'); assert.equal(s.current, '0');\n    await h.click('⌫');\n    s = await snap(h, 'backspace_on_zero'); assert.equal(s.current, '0');\n    await h.clickMany(['7', '=']);\n    s = await snap(h, 'after_7_eq'); assert.equal(s.current, '7');\n  },\n}\n```\n\n```js\n{\n  name: 'r8_3_backspace_inside_expression',\n  run: async (h) => {\n    await h.clickMany(['5', '+', '1', '2']);\n    let s = await snap(h, 'input');  // '5 + 12'\n    await h.click('⌫');\n    s = await snap(h, 'bs1'); assert.equal(s.current, '5 + 1');\n    await h.click('⌫');\n    s = await snap(h, 'bs2'); assert.equal(s.current, '5 + ');\n    await h.click('4');\n    s = await snap(h, 'typed4'); assert.equal(s.current, '5 + 4');\n    await h.click('=');\n    s = await snap(h, 'eq'); assert.equal(s.current, '9');\n  },\n}\n```\nGood.\n\n```js\n{\n  name: 'r8_3_backspace_after_result_and_function',\n  run: async (h) => {\n    await h.clickMany(['2', '+', '3', '=']);\n    let s = await snap(h, 'result'); assert.equal(s.current, '5');\n    await h.click('⌫');\n    s = await snap(h, 'bs_after_result'); assert.equal(s.current, '0');\n    await h.clickMany(['8', '=']);\n    s = await snap(h, 'new_result'); assert.equal(s.current, '8');\n  },\n}\n```\nTrace after result: isNewCalculation=true; '⌫' → length 1 → '0'; then '8': isNewCalculation still true → current='8'. '=' → 8. Pass.\n\n```js\n{\n  name: 'r8_3_backspace_function_text',\n  run: async (h) => {\n    await h.click('sin');\n    let s = await snap(h, 'after_sin'); assert.equal(s.current, 'sin(');\n    await h.click('⌫'); s= await snap(h,'bs1'); assert.equal(s.current,'sin');\n    await h.click('⌫'); s= await snap(h,'bs2'); assert.equal(s.current,'si');\n    ...\n  }\n}\n```\nHmm asserting exact 'sin(' assumes display shows 'sin('. Yes implementation does `current = func + '('`. Fine but is that required? R3.2 says function button shows function name and left paren. I'll only assert char-count decreasing rather than exact strings to be robust: assert s.current.length === previous.length - 1. Let's do: after sin, cur0 = s.current (note it). bs → length-1, etc. Until length 1 → then bs → '0'. Let me write:\n\n```js\nawait h.click('sin');\nlet prev = (await h.state()).current;   // record\nfor (let i = 0; i < 3; i++) {\n  await h.click('⌫');\n  const cur = (await h.state()).current;\n  assert.equal(cur.length, prev.length - 1);\n  prev = cur;\n}\n```\nHmm but the '⌫' click of 'sin(' → 'sin' (4→3), 'si' (3→2), 's' (2→1). Then next bs → length 1 → '0'. So loop of 3 gives length 1. Then assert '0' after another bs. Good. But careful: exact expected length after each backspace holds per R8.3. Good.\n\nR9.1 tests:\n\n```js\n{\n  name: 'r9_1_division_by_zero_shows_error',\n  run: async (h) => {\n    await h.clickMany(['5', '÷', '0', '=']);\n    const s = await snap(h, 'state');\n    assert.ok(ERROR_RE.test(s.current), `expected error text, got ${JSON.stringify(s.current)}`);\n  },\n}\n```\nAlso assert not 'Infinity'. Fine.\n\n```js\n{\n  name: 'r9_1_zero_over_zero_shows_error',\n  ... ['0','÷','0','=']\n}\n```\n\n```js\n{\n  name: 'r9_1_sqrt_of_negative_shows_error',\n  run: async (h) => {\n    await h.clickMany(['√', '-', '4', ')', '=']);\n    ...\n  }\n}\n```\nLet me double check the trace: '√' → current='sqrt('; '-' → inputOperator('-'): isNewCalculation? false now (inputFunction set false). So else branch: current += ' - ' → 'sqrt( - '. '4' → current 'sqrt( - 4' (current !== '0'). ')' → 'sqrt( - 4)'. '=' → evaluateExpression → evaluateFunction: constants: no 'e' in 'sqrt( - 4)'? letters: s,q,r,t,(,space,-,space,4,) — 'e'? no. Good. sqrt regex matches 'sqrt( - 4)' with capture ' - 4' → evaluateExpression(' - 4') → Function('return ( - 4)') → -4 → Math.sqrt(-4)=NaN → expression becomes 'NaN' → Function('return (NaN)') → NaN → isNaN → throw → error. ✓\n\n```js\n{\n  name: 'r9_1_log_of_zero_shows_error',\n  run: async (h) => { await h.clickMany(['ln', '0', ')', '=']); ... }\n}\n```\nTrace: 'ln' → 'ln('; '0' → 'ln(0'; ')' → 'ln(0)'; '=' → evaluateFunction: replace /e/g — 'ln(0)' has no 'e'. Then sin/cos/tan no. log regex /log\\(([^)]+)\\)/ no match ('ln(' not log). ln regex matches 'ln(0)' → Math.log(0) = -Infinity → expression '-Infinity' → Function → -Infinity → !isFinite → error ✓.\n\n```js\n{\n  name: 'r9_1_log_of_negative_shows_error',\n  run: async (h) => { await h.clickMany(['log', '-', '3', ')', '=']); ... }\n}\n```\nTrace: 'log(' → ' - ' → 'log( - 3)' ; evaluateFunction: constants 'e' replacement — 'log( - 3)' has no 'e'. ✓ log regex capture ' - 3' → -3 → Math.log10(-3) = NaN → 'NaN' → isNaN → error ✓.\n\n```js\n{\n  name: 'r9_1_unmatched_parentheses_shows_error',\n  run: async (h) => {\n    await h.clickMany(['(', '5', '+', '3', '=']);\n    // error\n    await h.click('AC');\n    await h.clickMany(['5', '+', '3', ')', '=']);\n    // error\n  }\n}\n```\nWait: after an error, timer 2s. Two errors in one test → second error's timer... fine. But AC between: at that point first timer pending fires at 2s, clearing state — could interfere with second error's reading if second error occurs after first timer. Timing: error1 at t0, AC, then 5 clicks, read at ~t0+0.5s. Fine. But to be safe, split into two tests. I'll split: `r9_1_unmatched_open_paren_shows_error` and `r9_1_extra_close_paren_shows_error`.\n\nTrace extra close: '5' → '5'; '+' → '5 + '; '3' → '5 + 3'; ')' → '5 + 3)'; '=' → evaluateFunction: no funcs, no '^'; Function('return (5 + 3))') → SyntaxError → error ✓.\n\n```js\n{\n  name: 'r9_1_trailing_operator_shows_error',\n  ['5', '+', '='] → \"5 + \" → Function('return (5 + )') SyntaxError → error ✓\n}\n```\n\n```js\n{\n  name: 'r9_1_empty_function_call_shows_error',\n  ['sin', ')', '='] → 'sin()' → error ✓\n}\n```\n\n```js\n{\n  name: 'r9_1_factorial_negative_shows_error',\n  ['n!', '-', '3', ')', '='] → factorial( - 3) → regex capture ' - 3' → -3 → NaN → 'NaN' → error ✓\n}\n```\nWait: does evaluateFunction replace 'e' before? 'factorial( - 3)' — letters f,a,c,t,o,r,i,a,l — no 'e'. ✓ Then factorial regex [^)]+ matches ' - 3'. Then value NaN → returns NaN number → string concatenation in replace → 'NaN' → Function('return (NaN)') → NaN → isNaN → error ✓.\n\n```js\n{\n  name: 'r9_1_factorial_non_integer_shows_error',\n  run: async (h) => {\n    await h.clickMany(['n!', '5', '.', '5', ')', '=']);\n    const s = await snap(h, 'state');\n    assert.ok(ERROR_RE.test(s.current), ...);\n  }\n}\n```\nTrace: 'n!' → 'factorial('; '5' → 'factorial(5'; '.' → 'factorial(5.'; '5' → 'factorial(5.5'; ')' → 'factorial(5.5)'; '=' → evaluateFunction: 'e' replacement — 'factorial(5.5)' letters include... f,a,c,t,o,r,i,a,l — no 'e'. ✓ Then factorial regex → evaluateExpression('5.5') → 5.5 → factorial: loop i=2..5 → 2*3*4*5=120 → '120' → 120. So current '120'. FAIL, expected error. Good — defect evidence.\n\nR9.2 test:\n\n```js\n{\n  name: 'r9_2_error_messages_distinguish_causes',\n  run: async (h) => {\n    await h.clickMany(['5', '÷', '0', '=']);\n    let s = await snap(h, 'div_by_zero');\n    const divMsg = s.current;\n    await h.clickMany(['ln', '0', ')', '=']);\n    s = await snap(h, 'ln_of_zero');\n    const logMsg = s.current;\n    assert.notEqual(divMsg, logMsg, 'error messages should differ by cause');\n  },\n}\n```\nCareful: after error1, isNewCalculation true → 'ln' → inputFunction: isNewCalculation true → current = 'ln(' clean. Then 0, ), = → error. ✓. Timing risk as discussed; ~8 clicks. OK.\n\nBut careful: if the first error's timer fires right before we read... we read immediately after '='. Fine.\n\nAlso: assert.notEqual fails → evidence notes have both '错误'. Good.\n\nMaybe add a second comparison test for div0 vs syntax error? Not needed.\n\nR9.3 tests:\n\n```js\n{\n  name: 'r9_3_new_input_after_error_starts_new_calculation',\n  run: async (h) => {\n    await h.clickMany(['5', '÷', '0', '=']);\n    let s = await snap(h, 'error_state');\n    assert.ok(ERROR_RE.test(s.current));\n    await h.clickMany(['6', '+', '3', '=']);\n    s = await snap(h, 'after_recovery');\n    assert.equal(s.current, '9');\n    assert.ok(!/错误/.test(s.history));\n    assert.ok(!/错误/.test(s.current));\n  },\n}\n```\nPasses (8 clicks, timing risk but ok).\n\n```js\n{\n  name: 'r9_3_operator_after_error_does_not_use_error_as_operand',\n  run: async (h) => {\n    await h.clickMany(['5', '÷', '0', '=']);\n    let s = await snap(h, 'error_state');\n    assert.ok(ERROR_RE.test(s.current));\n    await h.click('+');\n    s = await snap(h, 'after_operator');      // history '错误 + ' ? history element displays \"错误 + \". current '错误'\n    await h.click('5');\n    s = await snap(h, 'after_digit');          // current '错误5'\n    await h.click('=');\n    s = await snap(h, 'after_equals');         // history '错误5'\n    assert.ok(!/错误/.test(s.history), `history should not contain 错误, got ${JSON.stringify(s.history)}`);\n  },\n}\n```\nActual: after_operator state: {current:'错误', history:'错误 + '}; after_digit: current '错误5'; after_equals: history '错误5', current '错误'. So assert fails on history → good. But wait, note also '错误 + ' appears at after_operator already; assertion at end covers history. Maybe assert immediately after operator too: assert.ok(!/错误/.test(s.history)) at after_operator — that fails first. Both fine; put assertion right after the operator click and also final. But if it fails early, we still get notes for after_operator. Let me note all and assert at the end for both. I'll do:\n\nafter operator: note; assert !/错误/.test(s.history) — fails immediately with history '错误 + '. Hmm, then subsequent clicks never happen — evidence is just after_operator which already shows it. That's fine and clear. But better to also show '错误5'. I'd rather assert at the end only, but keep notes of intermediate states. Actually if I assert at the end, the intermediate notes show the whole chain. Let's do notes for each step and one final assert on history plus one on current.\n\nWait, final current after the second '=' error is '错误' which contains 错误 — if I assert !/错误/.test(current) it fails (and it's the error display again, which is legit expected). Hmm. So only assert history. And maybe assert that the calculation result wasn't '错误5'... Let me assert: history doesn't contain '错误'. That's the key.\n\nHmm, but consider what the correct behavior should be: after error, pressing '+' — ideally it starts a fresh calculation with the operator or is ignored; then '5' and '=' should give 5 or +5. Expected: no '错误' in history. Good.\n\nMaybe add a separate assertion in the same test before pressing '5': after the operator, current shouldn't contain '错误'? Per R9.3, next input starts new legal calc. Pressing '+' is an input. Expected current not show '错误'. That fails too ('错误'). I'll note and assert on history only to keep the semantics clear. Actually asserting both is fine — both are the same defect. Let me assert on history (clear-cut requirement text: 历史区不得出现\"错误2\"\"错误 *\"这类非法文本).\n\nR9.4 tests:\n\n```js\n{\n  name: 'r9_4_error_message_persists_until_next_keypress',\n  run: async (h) => {\n    await h.clickMany(['5', '÷', '0', '=']);\n    let s = await snap(h, 'immediately_after_error');\n    assert.ok(ERROR_RE.test(s.current));\n    await h.wait(2500);\n    s = await snap(h, 'after_2_5s_no_input');\n    assert.ok(ERROR_RE.test(s.current), `error should persist until next keypress, got current=${JSON.stringify(s.current)} history=${JSON.stringify(s.history)}`);\n  },\n}\n```\nActual after 2.5s: current '0', history ''. FAIL. ✓\n\n```js\n{\n  name: 'r9_4_auto_clear_does_not_wipe_new_input',\n  run: async (h) => {\n    await h.clickMany(['5', '÷', '0', '=']);\n    let s = await snap(h, 'error_state');\n    await h.click('7');\n    s = await snap(h, 'after_digit_7');\n    assert.equal(s.current, '7');\n    await h.wait(2500);\n    s = await snap(h, 'after_2_5s');\n    assert.equal(s.current, '7', 'user input should not be auto-cleared');\n  },\n}\n```\nActual: after wait → '0'. FAIL ✓.\n\nHmm: is this within R9.4? R9.4: \"错误提示应保持到用户下一次按键，不应在用户未操作时自动清空\". The auto-clear also wipes subsequent input — related to R9.3/R9.4 (error-state recovery). I'd tie it to R9.4 (auto clearing without user action). Fine.\n\nAlso maybe a test that error is replaced by next digit input: `r9_4_next_keypress_clears_error`: error then press digit '4' → current should be '4' (not '错误4'). Trace: isNewCalculation true → current='4'. Pass. Include? It's part of R9.3/R9.4. Yes, add — passes and covers.\n\nNow also R8.1 / R9 with keyboard? Not needed (R10 out of scope).\n\nLet me count tests: \n1 r8_1_ac_clears_result_and_history\n2 r8_1_ac_clears_pending_operation\n3 r8_1_ac_after_error_returns_initial_state\n4 r8_2_ce_clears_only_current_operand_then_continue\n5 r8_2_ce_two_digit_second_operand\n6 r8_2_ce_after_operator_then_operand\n7 r8_2_ce_single_operand_resets_display\n8 r8_3_backspace_deletes_last_char_then_zero\n9 r8_3_backspace_inside_expression\n10 r8_3_backspace_after_result\n11 r8_3_backspace_function_text\n12 r9_1_division_by_zero_shows_error\n13 r9_1_zero_over_zero_shows_error\n14 r9_1_sqrt_of_negative_shows_error\n15 r9_1_log_of_zero_shows_error\n16 r9_1_log_of_negative_shows_error\n17 r9_1_unmatched_open_paren_shows_error\n18 r9_1_extra_close_paren_shows_error\n19 r9_1_trailing_operator_shows_error\n20 r9_1_empty_function_call_shows_error\n21 r9_1_factorial_negative_shows_error\n22 r9_1_factorial_non_integer_shows_error\n23 r9_2_error_messages_distinguish_causes\n24 r9_3_new_input_after_error_starts_new_calculation\n25 r9_3_operator_after_error_does_not_use_error_as_operand\n26 r9_4_error_message_persists_until_next_keypress\n27 r9_4_auto_clear_does_not_wipe_new_input\n28 r9_4_next_keypress_replaces_error\n\n28 tests. Good.\n\nWait, careful in test 3 (AC after error): the '⌫'... no. `['5','÷','0','=']` then 'AC' → assert. OK.\n\nAlso double-check test 12's assertion about error display vs \"错误结果\": add assert.notEqual(s.current, 'Infinity') etc. by using the regex; fine.\n\nNow double-check test 28: error then click '4' → current '4'? trace: after error, isNewCalculation=true → inputNumber('4') → isNewCalculation true → current='4'. assert '4'. Then '=' → 4? Let's keep simple: assert current '4'. But the timer: 5 clicks total ~0.3s. fine.\n\nNow careful with test 2 trace: '7','+','8': '7' → current '7', history ''. '+' → isNewCalculation false → current '7 + '. '8' → '7 + 8'. AC → '0',''. '6' → isNewCalculation true → '6'. '=' → history '6', current '6'. ✓\n\nTest 1: '2','+','3','=' → history '2 + 3', current '5'. ✓ then AC → '0',''. Then '7','=' → history '7', current '7'. ✓\n\nTest 4: assert history? After '5','+','3' current is \"5 + 3\". Then CE. Then '4','='. Expected current '9'. Also could assert history '5 + 4'. I'll only assert current to avoid spacing issues. Note all.\n\nNow, one concern with `h.clickMany` and time: for tests with many clicks (like 9), still fine.\n\nAnother concern in test 23 (two errors): As noted, after first error, pressing 'ln' works. Let me double check `h.clickMany(['5','÷','0','='])`: '÷' button label is '÷' → onclick inputOperator('/'). current: '5' then inputOperator('/') → current += ' / ' → \"5 / \" (displayed with '/'), '0' → \"5 / 0\", '=' → expression \"5 / 0\" → Infinity → error ✓.\n\nNow: does the display use '÷' or '/'? inputOperator receives '/' and appends ' / '. So current displays \"5 / 0\". Not relevant.\n\nNow writing defects.\n\nDefect 1 (R8.2):\ntitle: \"CE 清空整条表达式，未保留已输入的运算符与前一操作数\"\nrequirement: R8.2\nsteps: \"点击 5、+、3，按 CE，再点击 4 和 =\"\nexpected: \"CE 仅清除当前操作数 3，保留“5 +”，随后输入 4 与 = 得 9\"\nactual: \"CE 后显示区变为 0，历史/待处理运算全部丢失，随后 4 = 得 4\"\nevidence: [\"r8_2_ce_clears_only_current_operand_then_continue\", \"r8_2_ce_two_digit_second_operand\", \"r8_2_ce_after_operator_then_operand\"]\n\nDefect 2 (R9.2):\ntitle: \"所有错误统一显示“错误”，无法区分除零与定义域等不同错误原因\"\nrequirement R9.2\nsteps: \"先输入 5 ÷ 0 = 记录提示，再输入 ln 0 ) = 记录提示\"\nexpected: \"两种错误的提示文案应不同，能区分原因\"\nactual: \"两次均为“错误”\"\nevidence: [\"r9_2_error_messages_distinguish_causes\", \"r9_1_division_by_zero_shows_error\", \"r9_1_log_of_zero_shows_error\", \"r9_1_sqrt_of_negative_shows_error\"]\nCareful: evidence must be test names in my file, all exist. ✓\n\nDefect 3 (R9.3):\ntitle: \"错误状态后按运算符会把“错误”当作左操作数，历史区出现“错误 + ”/“错误5”\"\nrequirement R9.3\nsteps: \"输入 5 ÷ 0 = 触发错误后，按 +、5、=\"\nexpected: \"错误后下一次输入开始新的合法计算，历史区不出现含“错误”的非法文本\"\nactual: \"按 + 后历史区显示“错误 + ”，显示区变为“错误5”，= 后历史区为“错误5”\"\nevidence: [\"r9_3_operator_after_error_does_not_use_error_as_operand\"]\n\nDefect 4 (R9.4):\ntitle: \"错误提示 2 秒后自动清空，且会抹掉用户新输入\"\nrequirement R9.4\nsteps: \"输入 5 ÷ 0 = 触发错误后不进行任何操作等待 2.5 秒；另一路是在错误后按 7 再等待 2.5 秒\"\nexpected: \"错误提示保持到用户下一次按键；用户新输入不被自动清除\"\nactual: \"约 2 秒后显示区自动变为 0、历史区清空；即使是错误后新输入的 7 也被清成 0\"\nevidence: [\"r9_4_error_message_persists_until_next_keypress\", \"r9_4_auto_clear_does_not_wipe_new_input\"]\n\nDefect 5 (R9.1):\ntitle: \"阶乘定义域错误（非整数）不报错，5.5! 返回 120\"\nrequirement R9.1\nsteps: \"点击 n!、5、.、5、)，按 =\"\nexpected: \"非整数阶乘属定义域错误，应显示错误提示\"\nactual: \"显示结果 120（阶乘循环按 i<=5.5 计算 2*3*4*5）\"\nevidence: [\"r9_1_factorial_non_integer_shows_error\"]\n\nHmm, actual value: factorial(5.5): loop i=2;2<=5.5 → i=2..5 → 2*3*4*5=120. ✓\n\nShould I worry that this defect is considered out of scope (R7.2)? It's R9.1's listed 阶乘定义域错误. Include, it's defensible.\n\nNow, is there any R8/R9 defect I've missed that a \"typical\" answer would include? Let me look again at code for error-state recovery:\n\n- After error `isNewCalculation = true` and `current = '错误'`. Pressing '=' immediately → error again. Fine.\n- Pressing CE after error → current '0'. Fine.\n- Pressing ⌫ after error → '错' — weird text leftover. Should I report? It's arguably R9.3/R8.3: \"错误\"不应当作输入内容被逐字删除。Hmm. Requirement R8.3 says delete last char of current input; the error message is not input. And R9.4 says next keypress clears error. Deleting shows '错' which persists until the 2s timer. Is this a defect worth reporting? Marginal. It would be evidenced by a test. Risky. I'd skip; \"宁缺毋滥\".\n\nAnother: after error, the history retains the erroneous expression; then user presses digits and '=' → history replaced. fine.\n\nAnother possible R9.1 defect: empty expression. Pressing AC then '=' → 0. Requirement says empty expression should show error... but current is '0' which is not empty. Fine.\n\nWhat about pressing ')' first: ')' → current \"0)\"? Let's trace: inputOperator(')'): isNewCalculation true and operator === ')' → condition `isNewCalculation && operator !== '(' && operator !== ')'` false → else → operator===')' → current += ')' → \"0)\". Then '=' → Function('return (0))') → SyntaxError → error ✓. Fine.\n\nWhat about the 'e' constant replacement bug: expressions containing 'e' in function names? Functions: sin, cos, tan, log, ln, sqrt, factorial, abs — none contain 'e'. OK.\n\nBut \"e\" constant replacement with Math.E could produce \"Math.E\" fine.\n\nWhat about something like \"sqrt(4)\" → fine.\n\nNow let's think about R9.1 for \"log(0)\" and \"ln(0)\" → both error. fine.\n\nOne more potential R9.1: division by zero inside a function? nah.\n\nAnother potential defect: R9.1 says \"空表达式...应显示错误\". Can I get an empty expression? CE → '0'. Then '=' → 0. So no error but also not empty. Can't create truly empty. Skip.\n\nLet me also consider R8.1: \"AC 清除全部输入、历史与待处理运算，回到初始状态\" — does AC reset `isNewCalculation`? yes. Fine.\n\nHmm, one thing: AC does not reset angleMode — arguably not part of \"初始状态\"? The requirement R8.1 says 清除全部输入、历史与待处理运算，回到初始状态. Mode is not input/history/pending. I'd not report.\n\nNow double check test 11 (backspace function text) — the '⌫' button label is '⌫' (U+232B). And h.click matches exact visible text. Should be fine.\n\nAlso confirm 'n!' label exactly 'n!', '|x|' etc. Yes.\n\nOne more: in test 22, first click 'n!' — with isNewCalculation true → current 'factorial('. ✓\n\nLet me also double check test 9's assertion `s.current === '5 + '` — trailing space. textContent of #current will include the trailing space? Yes, textContent preserves spaces (CSS doesn't collapse because... actually in HTML rendering, whitespace is collapsed visually, but `textContent` returns raw text). h.state() reads \"可见文本\" (innerText probably or textContent). Hmm — if state() uses innerText, trailing whitespace may be collapsed/trimmed! Risky. If h.state() uses innerText, '5 + ' might come back as '5 +'. To be safe, use `.trim()` comparisons or check via regex.\n\nSince h.state spec says \"可见文本\" I should be careful about trailing spaces. Let me use trim() in assertions where trailing spaces matter. In test 9: assert.equal(s.current.trim(), '5 +')? But then typing '4' after — does the actual internal string keep the space? '5 + ' + '4' = '5 + 4' ✓.\n\nHmm but if state trims, then '5 + ' → '5 +'; assert trimmed equality '5 +' works either way? If untrimmed '5 + ' trim → '5 +' ✓. Good. Let me write assertions using a normalize function: `const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();` Hmm, but internal uses single spaces. Let me use norm for display comparisons of expressions.\n\nBut careful: in test 4, `assert.equal(s.current, '5 + 3')` — internal string \"5 + 3\" (single spaces) — norm same. Fine either way.\n\nLet me define helper:\n```js\nconst norm = (t) => String(t == null ? '' : t).replace(/\\u00a0/g, ' ').trim();\n```\nAnd use norm for expression assertions, and for '9' etc. plain equal is fine but norm doesn't hurt.\n\nFor test 2: '7 + 8' via norm.\n\nFor test 1: history '2 + 3' via norm.\n\nAlso for history empty check: norm(s.history) === '' fine.\n\nNow, in test 10 (backspace after result): after result '5', click '⌫' → '0' ✓.\n\nLet me also reconsider: in test 9, after '⌫' twice from \"5 + 12\": \"5 + 1\" then \"5 + \" → norm → '5 +'. Then click '4' → \"5 + 4\" → '=' → 9 ✓.\n\nNow write final code. Also I must be careful that `h.clickMany(['2','+','3','='])` uses '+' label: the '+' button exists ✓. '×' label for multiply (not '*'), '÷' for divide. '-' label is '-'. ✓\n\nIn test 13: '0','÷','0','=' ✓.\n\nOne more possible concern about `assert.equal` on numbers as strings: state returns strings. ✓\n\nLet me also handle the case where history may contain extra spaces; using norm.\n\nWrite out the code now.\n\n```js\nconst assert = require('node:assert/strict');\n\nconst ERROR_RE = /错误|error/i;\nconst norm = (t) => String(t == null ? '' : t).replace(/\\u00a0/g, ' ').replace(/\\s+/g, ' ').trim();\n\nasync function snap(h, label) {\n  const s = await h.state();\n  h.note(label, { current: s.current, history: s.history, mode: s.mode });\n  return s;\n}\n```\n\nTest 11 loop:\n```js\n{\n  name: 'r8_3_backspace_function_text',\n  run: async (h) => {\n    await h.click('sin');\n    let s = await snap(h, 'after_sin');\n    let prevLen = norm(s.current).length;\n    assert.ok(prevLen >= 3, 'sin button should insert function text');\n    for (let i = 0; i < prevLen - 1; i++) {\n      await h.click('⌫');\n      s = await h.state();\n      const curLen = norm(s.current).length;\n      h.note(`after_backspace_${i + 1}`, s.current);\n      assert.equal(curLen, prevLen - (i + 1), 'backspace should remove exactly one character');\n    }\n    s = await snap(h, 'single_char');\n    assert.equal(norm(s.current).length, 1);\n    await h.click('⌫');\n    s = await snap(h, 'after_last_backspace');\n    assert.equal(norm(s.current), '0');\n  },\n}\n```\nWait — `norm` collapses whitespace; if current contains spaces this breaks the char-count logic. 'sin(' has no spaces, fine. prevLen=4; loop i=0..2 → after 3 backspaces length 1 ('s'). Then after_last_backspace → '0' ✓.\n\nHmm, careful: norm().length equals raw length for 'sin(' etc. ✓\n\nTest 8:\n```js\n{\n  name: 'r8_3_backspace_deletes_last_char_then_zero',\n  run: async (h) => {\n    await h.clickMany(['1', '2', '3']);\n    let s = await snap(h, 'input_123');\n    assert.equal(norm(s.current), '123');\n    await h.click('⌫');\n    s = await snap(h, 'bs_1'); assert.equal(norm(s.current), '12');\n    await h.click('⌫');\n    s = await snap(h, 'bs_2'); assert.equal(norm(s.current), '1');\n    await h.click('⌫');\n    s = await snap(h, 'bs_3'); assert.equal(norm(s.current), '0');\n    await h.click('⌫');\n    s = await snap(h, 'bs_4_on_zero'); assert.equal(norm(s.current), '0');\n    await h.clickMany(['7', '=']);\n    s = await snap(h, 'after_7_equals'); assert.equal(norm(s.current), '7');\n  },\n}\n```\n\nNow the R9.1 tests. For error tests, assert:\n```js\nassert.ok(ERROR_RE.test(s.current), `期望显示错误提示，实际显示 ${JSON.stringify(s.current)}`);\nassert.ok(!/^Infinity$|^NaN$|^-?Infinity$/.test(s.current.trim()));\n```\n\nNow write everything out.\n\nFor test 26 (persist) — note `h.wait(2500)` is within 20s timeout fine.\n\nLet me draft the full file.\n\nAlso, one thing: should I include a test for \"history doesn't show error text\" in R9.4? Already in 25.\n\nFinal check on defect evidence names — must match exactly test names.\n\nLet me finalize the list of names:\n\n1. r8_1_ac_clears_result_and_history\n2. r8_1_ac_clears_pending_operation\n3. r8_1_ac_after_error_returns_initial_state\n4. r8_2_ce_clears_only_current_operand_then_continue\n5. r8_2_ce_two_digit_second_operand\n6. r8_2_ce_after_operator_then_operand\n7. r8_2_ce_single_operand_resets_display\n8. r8_3_backspace_deletes_last_char_then_zero\n9. r8_3_backspace_inside_expression\n10. r8_3_backspace_after_result\n11. r8_3_backspace_function_text\n12. r9_1_division_by_zero_shows_error\n13. r9_1_zero_over_zero_shows_error\n14. r9_1_sqrt_of_negative_shows_error\n15. r9_1_log_of_zero_shows_error\n16. r9_1_log_of_negative_shows_error\n17. r9_1_unmatched_open_paren_shows_error\n18. r9_1_extra_close_paren_shows_error\n19. r9_1_trailing_operator_shows_error\n20. r9_1_empty_function_call_shows_error\n21. r9_1_factorial_negative_shows_error\n22. r9_1_factorial_non_integer_shows_error\n23. r9_2_error_messages_distinguish_causes\n24. r9_3_new_input_after_error_starts_new_calculation\n25. r9_3_operator_after_error_does_not_use_error_as_operand\n26. r9_4_error_message_persists_until_next_keypress\n27. r9_4_auto_clear_does_not_wipe_new_input\n28. r9_4_next_keypress_replaces_error\n\nGood. Write the code.\n\nOne consideration for test 3: after error and AC, assert current '0' and history '' — but wait, the error timer fires 2s later clearing again; irrelevant.\n\nLet me write it all out now with care.",
+        "tool_calls": [
+          {
+            "index": 0,
+            "id": "call_00_iQaapY8GLR9PgLlnPqUz8537",
+            "type": "function",
+            "function": {
+              "name": "submit",
+              "arguments": "{\"tests_code\": \"const assert = require('node:assert/strict');\\n\\nconst ERROR_RE = /错误|error/i;\\nconst norm = (t) => String(t == null ? '' : t).replace(/\\\\u00a0/g, ' ').replace(/\\\\s+/g, ' ').trim();\\n\\nasync function snap(h, label) {\\n  const s = await h.state();\\n  h.note(label, { current: s.current, history: s.history, mode: s.mode });\\n  return s;\\n}\\n\\nfunction assertErrorShown(s, ctx) {\\n  hlessNoop();\\n  assert.ok(ERROR_RE.test(s.current), `${ctx}: 期望显示错误提示，实际显示 ${JSON.stringify(s.current)}`);\\n  assert.ok(!/^[-+]?(Infinity|NaN)$/.test(s.current.trim()), `${ctx}: 不得显示 Infinity/NaN，实际 ${JSON.stringify(s.current)}`);\\n}\\n\\nfunction hlessNoop() {}\\n\\nmodule.exports = [\\n  // ================= R8.1 AC =================\\n  {\\n    name: 'r8_1_ac_clears_result_and_history',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '=']);\\n      let s = await snap(h, 'after_calc');\\n      assert.equal(norm(s.current), '5');\\n      assert.equal(norm(s.history), '2 + 3');\\n      await h.click('AC');\\n      s = await snap(h, 'after_ac');\\n      assert.equal(norm(s.current), '0');\\n      assert.equal(norm(s.history), '');\\n      await h.clickMany(['7', '=']);\\n      s = await snap(h, 'after_new_calc');\\n      assert.equal(norm(s.current), '7');\\n      assert.equal(norm(s.history), '7');\\n    },\\n  },\\n  {\\n    name: 'r8_1_ac_clears_pending_operation',\\n    run: async (h) => {\\n      await h.clickMany(['7', '+', '8']);\\n      let s = await snap(h, 'before_ac');\\n      assert.equal(norm(s.current), '7 + 8');\\n      await h.click('AC');\\n      s = await snap(h, 'after_ac');\\n      assert.equal(norm(s.current), '0');\\n      assert.equal(norm(s.history), '');\\n      await h.clickMany(['6', '=']);\\n      s = await snap(h, 'after_6_equals');\\n      assert.equal(norm(s.current), '6', 'AC 后待处理运算应被清除');\\n    },\\n  },\\n  {\\n    name: 'r8_1_ac_after_error_returns_initial_state',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'error_state');\\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\\n      await h.click('AC');\\n      s = await snap(h, 'after_ac');\\n      assert.equal(norm(s.current), '0');\\n      assert.equal(norm(s.history), '');\\n    },\\n  },\\n\\n  // ================= R8.2 CE =================\\n  {\\n    name: 'r8_2_ce_clears_only_current_operand_then_continue',\\n    run: async (h) => {\\n      await h.clickMany(['5', '+', '3']);\\n      let s = await snap(h, 'before_ce');\\n      assert.equal(norm(s.current), '5 + 3');\\n      await h.click('CE');\\n      s = await snap(h, 'after_ce');\\n      await h.clickMany(['4', '=']);\\n      s = await snap(h, 'after_continue');\\n      assert.equal(norm(s.current), '9', 'CE 应只清除当前操作数 3，保留 \\\"5 +\\\"，随后 5 + 4 = 9');\\n    },\\n  },\\n  {\\n    name: 'r8_2_ce_two_digit_second_operand',\\n    run: async (h) => {\\n      await h.clickMany(['1', '2', '+', '3', '4']);\\n      let s = await snap(h, 'before_ce');\\n      assert.equal(norm(s.current), '12 + 34');\\n      await h.click('CE');\\n      s = await snap(h, 'after_ce');\\n      await h.clickMany(['5', '=']);\\n      s = await snap(h, 'after_continue');\\n      assert.equal(norm(s.current), '17', 'CE 后继续输入 5 应按 12 + 5 = 17 计算');\\n    },\\n  },\\n  {\\n    name: 'r8_2_ce_after_operator_then_operand',\\n    run: async (h) => {\\n      await h.clickMany(['5', '+']);\\n      await h.click('CE');\\n      let s = await snap(h, 'after_ce');\\n      await h.clickMany(['4', '=']);\\n      s = await snap(h, 'after_continue');\\n      assert.equal(norm(s.current), '9', '按运算符后 CE 应保留 \\\"5 +\\\"，再输入 4 = 应得 9');\\n    },\\n  },\\n  {\\n    name: 'r8_2_ce_single_operand_resets_display',\\n    run: async (h) => {\\n      await h.clickMany(['1', '2', '3']);\\n      await h.click('CE');\\n      let s = await snap(h, 'after_ce');\\n      assert.equal(norm(s.current), '0');\\n      await h.clickMany(['4', '5', '=']);\\n      s = await snap(h, 'after_new_input');\\n      assert.equal(norm(s.current), '45');\\n    },\\n  },\\n\\n  // ================= R8.3 退格 =================\\n  {\\n    name: 'r8_3_backspace_deletes_last_char_then_zero',\\n    run: async (h) => {\\n      await h.clickMany(['1', '2', '3']);\\n      let s = await snap(h, 'input_123');\\n      assert.equal(norm(s.current), '123');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_1');\\n      assert.equal(norm(s.current), '12');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_2');\\n      assert.equal(norm(s.current), '1');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_3');\\n      assert.equal(norm(s.current), '0');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_4_on_zero');\\n      assert.equal(norm(s.current), '0');\\n      await h.clickMany(['7', '=']);\\n      s = await snap(h, 'after_7_equals');\\n      assert.equal(norm(s.current), '7');\\n    },\\n  },\\n  {\\n    name: 'r8_3_backspace_inside_expression',\\n    run: async (h) => {\\n      await h.clickMany(['5', '+', '1', '2']);\\n      let s = await snap(h, 'input');\\n      assert.equal(norm(s.current), '5 + 12');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_1');\\n      assert.equal(norm(s.current), '5 + 1');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_2');\\n      assert.equal(norm(s.current), '5 +');\\n      await h.click('4');\\n      s = await snap(h, 'typed_4');\\n      assert.equal(norm(s.current), '5 + 4');\\n      await h.click('=');\\n      s = await snap(h, 'equals');\\n      assert.equal(norm(s.current), '9');\\n    },\\n  },\\n  {\\n    name: 'r8_3_backspace_after_result',\\n    run: async (h) => {\\n      await h.clickMany(['2', '+', '3', '=']);\\n      let s = await snap(h, 'result');\\n      assert.equal(norm(s.current), '5');\\n      await h.click('⌫');\\n      s = await snap(h, 'bs_after_result');\\n      assert.equal(norm(s.current), '0');\\n      await h.clickMany(['8', '=']);\\n      s = await snap(h, 'new_result');\\n      assert.equal(norm(s.current), '8');\\n    },\\n  },\\n  {\\n    name: 'r8_3_backspace_function_text',\\n    run: async (h) => {\\n      await h.click('sin');\\n      let s = await snap(h, 'after_sin');\\n      const prevLen = norm(s.current).length;\\n      assert.ok(prevLen >= 3, '函数按钮应插入函数文本');\\n      for (let i = 0; i < prevLen - 1; i++) {\\n        await h.click('⌫');\\n        s = await h.state();\\n        h.note(`after_backspace_${i + 1}`, s.current);\\n        assert.equal(norm(s.current).length, prevLen - (i + 1), '每次退格应精确删除一个字符');\\n      }\\n      await h.click('⌫');\\n      s = await snap(h, 'after_last_backspace');\\n      assert.equal(norm(s.current), '0');\\n    },\\n  },\\n\\n  // ================= R9.1 错误检测 =================\\n  {\\n    name: 'r9_1_division_by_zero_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '除零');\\n    },\\n  },\\n  {\\n    name: 'r9_1_zero_over_zero_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['0', '÷', '0', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '0/0');\\n    },\\n  },\\n  {\\n    name: 'r9_1_sqrt_of_negative_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['√', '-', '4', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '负数开方');\\n    },\\n  },\\n  {\\n    name: 'r9_1_log_of_zero_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['ln', '0', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, 'ln(0)');\\n    },\\n  },\\n  {\\n    name: 'r9_1_log_of_negative_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['log', '-', '3', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, 'log(-3)');\\n    },\\n  },\\n  {\\n    name: 'r9_1_unmatched_open_paren_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['(', '5', '+', '3', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '缺少右括号');\\n    },\\n  },\\n  {\\n    name: 'r9_1_extra_close_paren_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['5', '+', '3', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '多余右括号');\\n    },\\n  },\\n  {\\n    name: 'r9_1_trailing_operator_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['5', '+', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '悬空运算符');\\n    },\\n  },\\n  {\\n    name: 'r9_1_empty_function_call_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['sin', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '空函数调用');\\n    },\\n  },\\n  {\\n    name: 'r9_1_factorial_negative_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['n!', '-', '3', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '负数阶乘');\\n    },\\n  },\\n  {\\n    name: 'r9_1_factorial_non_integer_shows_error',\\n    run: async (h) => {\\n      await h.clickMany(['n!', '5', '.', '5', ')', '=']);\\n      const s = await snap(h, 'state');\\n      assertErrorShown(s, '非整数阶乘 5.5!');\\n    },\\n  },\\n\\n  // ================= R9.2 错误原因可区分 =================\\n  {\\n    name: 'r9_2_error_messages_distinguish_causes',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'div_by_zero');\\n      const divMsg = norm(s.current);\\n      await h.clickMany(['ln', '0', ')', '=']);\\n      s = await snap(h, 'ln_of_zero');\\n      const logMsg = norm(s.current);\\n      assert.notEqual(divMsg, logMsg, `除零与定义域错误应给出不同提示，实际均为 ${JSON.stringify(divMsg)}`);\\n    },\\n  },\\n\\n  // ================= R9.3 错误态恢复 =================\\n  {\\n    name: 'r9_3_new_input_after_error_starts_new_calculation',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'error_state');\\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\\n      await h.clickMany(['6', '+', '3', '=']);\\n      s = await snap(h, 'after_recovery');\\n      assert.equal(norm(s.current), '9', '错误后输入 6 + 3 = 应得到 9');\\n      assert.ok(!/错误/.test(s.history), `历史区不应出现“错误”文本，实际 ${JSON.stringify(s.history)}`);\\n      assert.ok(!/错误/.test(s.current), `显示区不应出现“错误”文本，实际 ${JSON.stringify(s.current)}`);\\n    },\\n  },\\n  {\\n    name: 'r9_3_operator_after_error_does_not_use_error_as_operand',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'error_state');\\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\\n      await h.click('+');\\n      s = await snap(h, 'after_operator');\\n      await h.click('5');\\n      s = await snap(h, 'after_digit_5');\\n      await h.click('=');\\n      s = await snap(h, 'after_equals');\\n      assert.ok(!/错误/.test(s.history), `历史区不得出现“错误 + ”“错误5”这类非法文本，实际 ${JSON.stringify(s.history)}`);\\n    },\\n  },\\n\\n  // ================= R9.4 错误提示保持 =================\\n  {\\n    name: 'r9_4_error_message_persists_until_next_keypress',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'immediately_after_error');\\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\\n      await h.wait(2500);\\n      s = await snap(h, 'after_2500ms_no_input');\\n      assert.ok(\\n        ERROR_RE.test(s.current),\\n        `错误提示应保持到用户下一次按键，实际 current=${JSON.stringify(s.current)} history=${JSON.stringify(s.history)}`\\n      );\\n    },\\n  },\\n  {\\n    name: 'r9_4_auto_clear_does_not_wipe_new_input',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'error_state');\\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\\n      await h.click('7');\\n      s = await snap(h, 'after_digit_7');\\n      assert.equal(norm(s.current), '7', '错误后输入 7 应开始新的输入');\\n      await h.wait(2500);\\n      s = await snap(h, 'after_2500ms');\\n      assert.equal(norm(s.current), '7', '用户在错误后的新输入不应被自动清除');\\n    },\\n  },\\n  {\\n    name: 'r9_4_next_keypress_replaces_error',\\n    run: async (h) => {\\n      await h.clickMany(['5', '÷', '0', '=']);\\n      let s = await snap(h, 'error_state');\\n      assert.ok(ERROR_RE.test(s.current), '除零应显示错误');\\n      await h.click('4');\\n      s = await snap(h, 'after_digit_4');\\n      assert.equal(norm(s.current), '4', '错误后按数字键应直接以该数字开始新输入');\\n    },\\n  },\\n];\\n\", \"summary\": \"围绕 R8（清除/删除）与 R9（错误处理与错误态恢复）生成了 28 个界面级用例：AC 全清（含历史与待处理运算）、CE 只清当前操作数并继续原运算、退格逐字符删除与归零、除零/负数开方/非法对数/括号不匹配/悬空运算符/空函数/阶乘定义域错误提示、错误原因可区分性、错误后新输入恢复以及错误提示应保持到下一次按键。结论：R8.1、R8.3 行为符合需求；R8.2 的 CE 实现为整条表达式清空（丢失已输入的运算符与前操作数），R9.2 所有错误只有同一提示\\\"错误\\\"，R9.3 错误后按运算符会把\\\"错误\\\"当作左操作数（历史出现\\\"错误 + \\\"、\\\"错误5\\\"），R9.4 错误提示 2 秒后被 setTimeout 自动 clearAll 清空（还会抹掉用户新输入），R9.1 阶乘对非整数不报错（5.5! 返回 120）。\", \"defects\": [{\"title\": \"CE 清空整条表达式而非只清当前操作数，导致待处理运算丢失\", \"requirement\": \"R8.2 CE 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算。\", \"steps\": \"1) 点击 5、+、3（显示区为 \\\"5 + 3\\\"）；2) 点击 CE；3) 点击 4、=（另一路：点击 1、2、+、3、4 后 CE，再点击 5、=；还有一路：点击 5、+ 后 CE，再点击 4、=）。\", \"expected\": \"CE 后仅当前操作数被清空，前面的 \\\"5 +\\\" 保留；随后输入 4 并按 = 得到 9（分别为 12+5=17、5+4=9）。\", \"actual\": \"CE 直接把整条表达式清成显示 0，前面已输入的运算符/操作数一起丢失；随后 4 = 得到 4、5 = 得到 5、4 = 得到 4，原运算无法继续完成。\", \"evidence\": [\"r8_2_ce_clears_only_current_operand_then_continue\", \"r8_2_ce_two_digit_second_operand\", \"r8_2_ce_after_operator_then_operand\"]}, {\"title\": \"所有错误统一显示“错误”，无法区分除零与定义域等不同错误原因\", \"requirement\": \"R9.2 错误提示应能区分常见错误原因（例如除零与定义域错误），不应所有错误都只有同一种含糊提示。\", \"steps\": \"1) 点击 5、÷、0、= 触发除零错误，记录显示区文字；2) 在错误态直接点击 ln、0、)、= 触发对数定义域错误，记录显示区文字。\", \"expected\": \"两种不同原因的错误应给出可区分的提示文案（如“除零错误”与“定义域错误”）。\", \"actual\": \"两次错误显示区文字完全相同，都是“错误”；负数开方（√ - 4 ) =）等其它错误也是同一句“错误”。\", \"evidence\": [\"r9_2_error_messages_distinguish_causes\", \"r9_1_division_by_zero_shows_error\", \"r9_1_log_of_zero_shows_error\", \"r9_1_sqrt_of_negative_shows_error\"]}, {\"title\": \"错误态后按运算符会把“错误”当作左操作数，历史区出现“错误 + ”“错误5”\", \"requirement\": \"R9.3 出现错误后，用户下一次输入应能开始新的合法计算；“错误”不能被当作操作数参与后续运算，历史区不得出现“错误2”“错误 *”这类非法文本。\", \"steps\": \"1) 点击 5、÷、0、= 触发错误（显示区为“错误”）；2) 点击运算符 +；3) 点击 5；4) 点击 =，观察显示区与历史区。\", \"expected\": \"按 + 是一次新的输入，不应把“错误”当左操作数；历史区不应出现包含“错误”的非法文本，后续 5 = 应得到合法结果。\", \"actual\": \"按 + 后历史区显示“错误 + ”，显示区随后变成“错误5”，再按 = 历史区为“错误5”并再次报错。\", \"evidence\": [\"r9_3_operator_after_error_does_not_use_error_as_operand\"]}, {\"title\": \"错误提示 2 秒后被定时器自动清空，且会抹掉用户新输入\", \"requirement\": \"R9.4 错误提示应保持到用户下一次按键，不应在用户未操作时自动清空。\", \"steps\": \"路径 A：点击 5、÷、0、= 触发错误后不做任何操作，等待 2.5 秒后读取显示区/历史区。路径 B：点击 5、÷、0、= 触发错误后点击 7（显示区为 7），再等待 2.5 秒后读取显示区。\", \"expected\": \"路径 A 显示区应仍保持“错误”提示直到用户按键；路径 B 用户新输入的 7 应保持不变。\", \"actual\": \"约 2 秒后自动回到了初始状态：路径 A 显示区变为 0、历史区被清空；路径 B 中用户刚输入的 7 也被清成 0。\", \"evidence\": [\"r9_4_error_message_persists_until_next_keypress\", \"r9_4_auto_clear_does_not_wipe_new_input\"]}, {\"title\": \"阶乘定义域错误（非整数）不报错，5.5! 返回任意数值 120\", \"requirement\": \"R9.1 阶乘定义域错误应显示错误，而不是错误结果或崩溃。\", \"steps\": \"点击 n!、5、.、5、)，再点击 =（表达式 factorial(5.5)）。\", \"expected\": \"非负整数以外的阶乘属定义域错误，应显示错误提示。\", \"actual\": \"显示结果为 120（阶乘循环按 i<=5.5 一直乘到 5，返回 2*3*4*5），未给出任何错误提示；0.5! 同样返回 1。\", \"evidence\": [\"r9_1_factorial_non_integer_shows_error\"]}]}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 6831,
+        "completion_tokens": 28407,
+        "total_tokens": 35238
+      },
+      "latency_ms": 94646,
+      "finish_reason": "tool_calls",
+      "model": "deepseek-flash"
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是 CalcTestAgent 的单轮基线：只能进行一次模型调用，一次性根据需求与源码生成完整测试脚本和缺陷报告，无法执行测试、无法修改测试、也看不到运行结果。\n后续实验会执行你的测试脚本，并用运行结果核验你的缺陷报告，因此：\n- 只报告任务范围内有需求依据的缺陷，不要编造；\n- 证据用例名必须与你自己生成的测试中的 `name` 完全一致；\n- 宁缺毋滥，但请尽量覆盖范围内的需求。\n\n【测试文件格式与运行器】\nwrite_tests 的参数 code 是一个 CommonJS 文件，必须 `module.exports` 一个数组；每个元素为 `{name, run}`：\n\nconst assert = require('node:assert/strict');\nmodule.exports = [\n  {\n    name: '唯一用例名',\n    run: async (h) => {\n      await h.clickMany(['2', '+', '3', '=']);\n      const s = await h.state();\n      h.note('state', s);\n      assert.equal(s.current, '5');\n    },\n  },\n];\n\n运行器为每个用例打开一个全新的 Chrome 页面。run 正常返回记为 PASS；抛出异常记为 FAIL。\n可用辅助对象 h（测试内只能通过以下界面级操作验证）：\n- h.click(label)：按按钮的精确可见文本点击；h.clickMany([...]) 依次点击。可点击 `AC`、`CE`、`⌫`、`n!`、`|x|`、`x^y` 等全部按钮。\n- h.state()：返回 `{current, history, mode}`，分别是 #current、#history、#modeIndicator 的可见文本。\n- h.pressKey(key)：按一次键盘。命名键用 `'Enter'`、`'Backspace'`、`'Delete'`、`'Escape'`、`'Space'` 等；可打印字符直接写字符，如 `'^'`、`'!'`、`'('`。\n- h.typeKeys(text)：依次输入一串字符，例如 `'sin'` 会依次按下 s、i、n。\n- h.wait(ms)：等待毫秒。\n- h.rect(selector)：返回元素的 `{x, y, width, height}` 几何框；h.buttonLabels() 返回当前全部按钮文本。\n- h.note(name, value)：记录观察值。无论用例通过或失败，记录都会随结果返回，作为缺陷证据。\n- h.page：Playwright Page，仅可用于只读 DOM 检查。\n限制：最多 40 个用例；单用例超时 20 秒；测试文件只可 require Node 内置模块；不要调用计算器内部函数、不要修改页面内部状态来绕过界面输入。测试文件不可读取或修改 calculator 源码来影响被测行为。\n\n请调用 submit 工具提交结果：`tests_code` 为完整测试文件源码字符串，`defects` 为缺陷数组（每项含 title, requirement, steps, expected, actual, evidence），`summary` 为简短总结。只报告本次任务 scope 内的条款。\n"
+    },
+    {
+      "role": "user",
+      "content": "本次测试任务：T3 — 清除语义与错误态恢复\n目标：验证 AC、CE、退格与错误处理的语义及错误后的状态恢复是否符合 R8 与 R9。\n本次范围（只报告这些条款下的缺陷）：R8.1, R8.2, R8.3, R9.1, R9.2, R9.3, R9.4\n重点提示：区分 AC、CE 与退格；覆盖未完成运算中按 CE 后继续输入并计算、连续删除；覆盖除零、负数开方、非法对数、括号不匹配等错误，并观察错误后的显示、历史与自动状态变化。\n\n请开始工作。记住先读 REQUIREMENTS.md，最终用 finish 提交报告。\n\n下面是目标项目的完整文件内容（需求与实现）：\n\n===== REQUIREMENTS.md =====\n# 科学计算器预期功能与测试口径（需求基线 v1.0）\n\n本文件是本次测试任务所依据的规格说明，只描述**预期行为**，不描述实现方式，也不包含缺陷清单。测试应通过用户可见的界面完成：点击按钮、按下键盘按键、读取显示区/历史区文字与只读的页面布局几何信息。源码可以阅读以提出假设，但结论必须由界面操作的实际结果支持。\n\n## R1 输入与显示\n\n- R1.1 支持输入数字 0–9、小数点、常数 π 与 e、左右括号；`current` 区显示当前输入或计算结果，`history` 区显示上一次按 `=` 时的表达式。\n- R1.2 初始状态显示 0，没有待处理运算。\n\n## R2 基本运算与连续运算\n\n- R2.1 加、减、乘、除、幂运算按常规数学优先级与结合性求值；括号可以改变优先级。\n- R2.2 支持连续运算：按 `=` 得到结果后，直接按运算符并输入新的操作数，应以上一次结果为左操作数继续计算，不得把新操作数与旧结果拼接成一个新的数字。\n- R2.3 括号可以改变运算优先级，并应正确配对；嵌套括号按通常规则求值。\n- R2.4 已经得到结果后再次按 `=`，应保持该结果，不得报错或把结果改写成错误值（包括科学计数法显示的结果）。\n\n## R3 科学函数与角度模式\n\n- R3.1 支持 sin、cos、tan、log（以 10 为底）、ln（自然对数）、√、|x|、x!；sin/cos/tan 采用当前角度或弧度模式计算。\n- R3.2 函数按钮按下后界面出现函数名与左括号，用户输入参数并补右括号，再按 `=` 得到结果（阶乘按钮的交互见 R7）。\n- R3.3 角度/弧度切换按钮应更新模式指示，并影响此后三角函数的求值。\n\n## R4 隐式乘法\n\n- R4.1 相邻的两个操作数（数字、π/e、函数调用或带括号的表达式）之间省略乘号时，按乘法处理。例如 `2π`、`2(3+1)`、`2sin(30)`、`5√9` 都应作为乘法表达式求值（三角函数按当前角度模式）。\n\n## R5 负数与一元负号\n\n- R5.1 支持负数输入和一元负号：在表达式开头、运算符后或左括号后按 `-` 应得到负号，例如 `-5`、`10 - (-3)`；负号不得被静默丢弃。\n- R5.2 负号与幂运算、函数的组合遵循常规数学约定。\n\n## R6 复合函数参数\n\n- R6.1 科学函数的参数可以是任意合法表达式，允许嵌套括号与嵌套函数，例如 `√(√16)`、`√((2+2)×3)`、`sin(30+cos(60))`。\n\n## R7 阶乘\n\n- R7.1 `n!` 是后缀一元运算：先输入一个操作数，再按 `n!`，应得到该操作数的阶乘；`0! = 1`。\n- R7.2 阶乘只对非负整数有定义；负数与非整数输入应给出错误提示，不得返回任意数值。\n- R7.3 结果超出可表示范围时应给出错误提示，不得显示 Infinity/NaN 或任意数值。\n\n## R8 清除与删除\n\n- R8.1 `AC` 清除全部输入、历史与待处理运算，回到初始状态。\n- R8.2 `CE` 只清除当前正在输入的操作数，保留前面已经输入的运算符与操作数；清除后应能继续输入并完成原来的运算。\n- R8.3 退格键/删除按钮删除当前输入的最后一个字符；输入为空或只剩一个字符时回到 0 或按常规安全处理。\n\n## R9 错误处理与错误态恢复\n\n- R9.1 除数为零、负数开平方、对非正数取对数、阶乘定义域错误、括号不匹配、空表达式或语法非法时，应显示错误，而不是错误结果或崩溃。\n- R9.2 错误提示应能区分常见错误原因（例如除零与定义域错误），不应所有错误都只有同一种含糊提示。\n- R9.3 出现错误后，用户下一次输入应能开始新的合法计算；“错误”不能被当作操作数参与后续运算，历史区不得出现“错误2”“错误 *”这类非法文本。\n- R9.4 错误提示应保持到用户下一次按键，不应在用户未操作时自动清空。\n\n## R10 键盘操作\n\n- R10.1 键盘应能完成界面上所有按钮的等价操作，包括数字、小数点、四则运算、幂、括号、常数 π/e、全部科学函数、清除/退格与等号/回车；按键行为应与点击对应按钮一致。至少应支持以下映射：`^` 输入幂，`s`/`c`/`t` 输入 sin/cos/tan，`l`/`n`/`r`/`f`/`a` 分别输入 log/ln/√/n!/|x|，`p` 输入 π，`E` 输入 e，`Enter` 或 `=` 求值，`Backspace` 退格，`Escape` 清空，`Delete` 清除当前输入；模式切换也应有键盘入口。上述映射应可通过界面提示或帮助文档获知。\n\n## R11 显示区布局\n\n- R11.1 显示区应保持固定高度（或不超过固定的最大高度）；输入长数字、长表达式或产生长历史记录时，内容应通过缩小字号、截断、滚动或换行等方式展示，不得使显示区向下扩张并推动按钮区。\n\n## 测试边界\n\n- 不评价配色、字体美观、动画、无障碍语义、跨浏览器兼容性和移动端适配。\n- 不要求计算器支持复数、矩阵、单位换算、历史记录列表等功能。\n- 只通过界面操作验证；`page.evaluate` 中只允许读取 DOM 文本、属性与几何信息，不得调用计算器内部函数、改写内部状态或注入表达式字符串来绕过按钮/键盘输入。\n\n\n===== calculator/index.html =====\n<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>科学计算器</title>\n    <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n    <div class=\"calculator\">\n        <div class=\"display\">\n            <div class=\"history\" id=\"history\"></div>\n            <div class=\"current\" id=\"current\">0</div>\n        </div>\n        \n        <div class=\"buttons\">\n            <!-- 清除和删除功能 -->\n            <button class=\"btn btn-function\" onclick=\"clearAll()\">AC</button>\n            <button class=\"btn btn-function\" onclick=\"clearEntry()\">CE</button>\n            <button class=\"btn btn-function\" onclick=\"deleteLast()\">⌫</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('/')\">÷</button>\n            \n            <!-- 科学函数 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('sin')\">sin</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('cos')\">cos</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('tan')\">tan</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('*')\">×</button>\n            \n            <!-- 科学函数和数字 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('log')\">log</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('ln')\">ln</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('sqrt')\">√</button>\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('-')\">-</button>\n            \n            <!-- 数字和运算符 -->\n            <button class=\"btn btn-scientific\" onclick=\"inputOperator('^')\">x^y</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('7')\">7</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('8')\">8</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('9')\">9</button>\n            \n            <button class=\"btn btn-scientific\" onclick=\"inputConstant('π')\">π</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('4')\">4</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('5')\">5</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('6')\">6</button>\n            \n            <button class=\"btn btn-scientific\" onclick=\"inputConstant('e')\">e</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('1')\">1</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('2')\">2</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('3')\">3</button>\n            \n            <button class=\"btn btn-function\" onclick=\"inputOperator('(')\">(</button>\n            <button class=\"btn btn-function\" onclick=\"inputOperator(')')\">)</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('0')\">0</button>\n            <button class=\"btn btn-number\" onclick=\"inputNumber('.')\">.</button>\n            \n            <!-- 加法和等号 -->\n            <button class=\"btn btn-operator\" onclick=\"inputOperator('+')\">+</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('factorial')\">n!</button>\n            <button class=\"btn btn-scientific\" onclick=\"inputFunction('abs')\">|x|</button>\n            <button class=\"btn btn-equals\" onclick=\"calculate()\">=</button>\n        </div>\n        \n        <!-- 模式切换按钮 -->\n        <div class=\"mode-toggle\">\n            <button class=\"btn btn-mode\" onclick=\"toggleMode()\">切换到弧度模式</button>\n            <span class=\"mode-indicator\" id=\"modeIndicator\">角度模式</span>\n        </div>\n    </div>\n    \n    <script src=\"script.js\"></script>\n</body>\n</html>\n\n\n===== calculator/script.js =====\nclass Calculator {\n    constructor() {\n        this.current = '0';\n        this.history = '';\n        this.isNewCalculation = true;\n        this.angleMode = 'deg'; // 'deg' for degrees, 'rad' for radians\n        this.updateDisplay();\n    }\n\n    // 更新显示\n    updateDisplay() {\n        document.getElementById('current').textContent = this.current;\n        document.getElementById('history').textContent = this.history;\n    }\n\n    // 输入数字\n    inputNumber(num) {\n        if (this.isNewCalculation) {\n            this.current = num;\n            this.isNewCalculation = false;\n        } else {\n            if (this.current === '0' && num !== '.') {\n                this.current = num;\n            } else {\n                this.current += num;\n            }\n        }\n        this.updateDisplay();\n    }\n\n    // 输入运算符\n    inputOperator(operator) {\n        if (this.isNewCalculation && operator !== '(' && operator !== ')') {\n            this.history = this.current + ' ' + operator + ' ';\n        } else {\n            if (operator === '(') {\n                if (this.current === '0' || this.isNewCalculation) {\n                    this.current = '(';\n                } else {\n                    this.current += '(';\n                }\n            } else if (operator === ')') {\n                this.current += ')';\n            } else {\n                this.current += ' ' + operator + ' ';\n            }\n        }\n        this.isNewCalculation = false;\n        this.updateDisplay();\n    }\n\n    // 输入函数\n    inputFunction(func) {\n        if (this.isNewCalculation) {\n            this.current = func + '(';\n        } else {\n            this.current += func + '(';\n        }\n        this.isNewCalculation = false;\n        this.updateDisplay();\n    }\n\n    // 输入常数\n    inputConstant(constant) {\n        if (this.isNewCalculation) {\n            this.current = constant;\n            this.isNewCalculation = false;\n        } else {\n            if (this.current === '0') {\n                this.current = constant;\n            } else {\n                this.current += constant;\n            }\n        }\n        this.updateDisplay();\n    }\n\n    // 清除所有\n    clearAll() {\n        this.current = '0';\n        this.history = '';\n        this.isNewCalculation = true;\n        this.updateDisplay();\n    }\n\n    // 清除当前输入\n    clearEntry() {\n        this.current = '0';\n        this.updateDisplay();\n    }\n\n    // 删除最后一个字符\n    deleteLast() {\n        if (this.current.length > 1) {\n            this.current = this.current.slice(0, -1);\n        } else {\n            this.current = '0';\n        }\n        this.updateDisplay();\n    }\n\n    // 角度转弧度\n    toRadians(degrees) {\n        return degrees * Math.PI / 180;\n    }\n\n    // 弧度转角度\n    toDegrees(radians) {\n        return radians * 180 / Math.PI;\n    }\n\n    // 阶乘函数\n    factorial(n) {\n        if (n < 0) return NaN;\n        if (n === 0 || n === 1) return 1;\n        let result = 1;\n        for (let i = 2; i <= n; i++) {\n            result *= i;\n        }\n        return result;\n    }\n\n    // 处理数学函数\n    evaluateFunction(expression) {\n        // 替换常数\n        expression = expression.replace(/π/g, Math.PI.toString());\n        expression = expression.replace(/e/g, Math.E.toString());\n\n        // 处理三角函数\n        expression = expression.replace(/sin\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.sin(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        expression = expression.replace(/cos\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.cos(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        expression = expression.replace(/tan\\(([^)]+)\\)/g, (match, angle) => {\n            const val = this.evaluateExpression(angle);\n            return Math.tan(this.angleMode === 'deg' ? this.toRadians(val) : val);\n        });\n\n        // 处理对数函数\n        expression = expression.replace(/log\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.log10(val);\n        });\n\n        expression = expression.replace(/ln\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.log(val);\n        });\n\n        // 处理平方根\n        expression = expression.replace(/sqrt\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.sqrt(val);\n        });\n\n        // 处理阶乘\n        expression = expression.replace(/factorial\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return this.factorial(val);\n        });\n\n        // 处理绝对值\n        expression = expression.replace(/abs\\(([^)]+)\\)/g, (match, num) => {\n            const val = this.evaluateExpression(num);\n            return Math.abs(val);\n        });\n\n        // 处理幂运算\n        expression = expression.replace(/\\^/g, '**');\n\n        return expression;\n    }\n\n    // 计算表达式\n    evaluateExpression(expr) {\n        try {\n            // 处理函数\n            expr = this.evaluateFunction(expr);\n            \n            // 安全的eval替代方案\n            return Function('\"use strict\"; return (' + expr + ')')();\n        } catch (error) {\n            throw new Error('计算错误');\n        }\n    }\n\n    // 执行计算\n    calculate() {\n        try {\n            this.history = this.current;\n            let expression = this.current;\n\n            // 替换显示符号为JavaScript运算符\n            expression = expression.replace(/×/g, '*');\n            expression = expression.replace(/÷/g, '/');\n\n            const result = this.evaluateExpression(expression);\n            \n            if (isNaN(result) || !isFinite(result)) {\n                throw new Error('计算错误');\n            }\n\n            this.current = this.formatResult(result);\n            this.isNewCalculation = true;\n            this.updateDisplay();\n        } catch (error) {\n            this.current = '错误';\n            this.isNewCalculation = true;\n            this.updateDisplay();\n            setTimeout(() => {\n                this.clearAll();\n            }, 2000);\n        }\n    }\n\n    // 格式化结果\n    formatResult(result) {\n        // 处理非常大或非常小的数字\n        if (Math.abs(result) > 1e15 || (Math.abs(result) < 1e-10 && result !== 0)) {\n            return result.toExponential(6);\n        }\n        \n        // 保留适当的小数位数\n        const str = result.toString();\n        if (str.includes('.')) {\n            const decimalPlaces = str.split('.')[1].length;\n            if (decimalPlaces > 10) {\n                return parseFloat(result.toFixed(10)).toString();\n            }\n        }\n        \n        return str;\n    }\n\n    // 切换角度/弧度模式\n    toggleMode() {\n        this.angleMode = this.angleMode === 'deg' ? 'rad' : 'deg';\n        const button = document.querySelector('.btn-mode');\n        const indicator = document.getElementById('modeIndicator');\n        \n        if (this.angleMode === 'rad') {\n            button.textContent = '切换到角度模式';\n            indicator.textContent = '弧度模式';\n        } else {\n            button.textContent = '切换到弧度模式';\n            indicator.textContent = '角度模式';\n        }\n    }\n}\n\n// 创建计算器实例\nconst calculator = new Calculator();\n\n// 全局函数供HTML调用\nfunction inputNumber(num) {\n    calculator.inputNumber(num);\n}\n\nfunction inputOperator(operator) {\n    calculator.inputOperator(operator);\n}\n\nfunction inputFunction(func) {\n    calculator.inputFunction(func);\n}\n\nfunction inputConstant(constant) {\n    calculator.inputConstant(constant);\n}\n\nfunction clearAll() {\n    calculator.clearAll();\n}\n\nfunction clearEntry() {\n    calculator.clearEntry();\n}\n\nfunction deleteLast() {\n    calculator.deleteLast();\n}\n\nfunction calculate() {\n    calculator.calculate();\n}\n\nfunction toggleMode() {\n    calculator.toggleMode();\n}\n\n// 键盘支持\ndocument.addEventListener('keydown', function(event) {\n    const key = event.key;\n    \n    // 数字键\n    if (/[0-9]/.test(key)) {\n        inputNumber(key);\n    }\n    // 运算符\n    else if (key === '+') {\n        inputOperator('+');\n    }\n    else if (key === '-') {\n        inputOperator('-');\n    }\n    else if (key === '*') {\n        inputOperator('*');\n    }\n    else if (key === '/') {\n        event.preventDefault(); // 防止浏览器搜索\n        inputOperator('/');\n    }\n    // 小数点\n    else if (key === '.') {\n        inputNumber('.');\n    }\n    // 括号\n    else if (key === '(') {\n        inputOperator('(');\n    }\n    else if (key === ')') {\n        inputOperator(')');\n    }\n    // 等号和回车\n    else if (key === '=' || key === 'Enter') {\n        event.preventDefault();\n        calculate();\n    }\n    // 退格键\n    else if (key === 'Backspace') {\n        deleteLast();\n    }\n    // 清除键\n    else if (key === 'Escape') {\n        clearAll();\n    }\n    // Delete键\n    else if (key === 'Delete') {\n        clearEntry();\n    }\n});\n\n// 防止右键菜单\ndocument.addEventListener('contextmenu', function(event) {\n    event.preventDefault();\n});\n\n\n===== calculator/style.css =====\n* {\n    margin: 0;\n    padding: 0;\n    box-sizing: border-box;\n}\n\nbody {\n    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;\n    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n    min-height: 100vh;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    padding: 20px;\n}\n\n.calculator {\n    background: rgba(255, 255, 255, 0.95);\n    border-radius: 20px;\n    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);\n    padding: 25px;\n    backdrop-filter: blur(10px);\n    max-width: 400px;\n    width: 100%;\n}\n\n.display {\n    background: #2c3e50;\n    border-radius: 15px;\n    padding: 20px;\n    margin-bottom: 20px;\n    color: white;\n    text-align: right;\n    min-height: 80px;\n    display: flex;\n    flex-direction: column;\n    justify-content: center;\n}\n\n.history {\n    font-size: 14px;\n    color: #bdc3c7;\n    min-height: 20px;\n    word-wrap: break-word;\n    overflow-wrap: break-word;\n}\n\n.current {\n    font-size: 28px;\n    font-weight: bold;\n    margin-top: 5px;\n    word-wrap: break-word;\n    overflow-wrap: break-word;\n}\n\n.buttons {\n    display: grid;\n    grid-template-columns: repeat(4, 1fr);\n    gap: 12px;\n    margin-bottom: 15px;\n}\n\n.btn {\n    border: none;\n    border-radius: 12px;\n    padding: 18px;\n    font-size: 16px;\n    font-weight: 600;\n    cursor: pointer;\n    transition: all 0.2s ease;\n    background: #ecf0f1;\n    color: #2c3e50;\n    min-height: 60px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.btn:hover {\n    transform: translateY(-2px);\n    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);\n}\n\n.btn:active {\n    transform: translateY(0);\n    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);\n}\n\n.btn-number {\n    background: #3498db;\n    color: white;\n}\n\n.btn-number:hover {\n    background: #2980b9;\n}\n\n.btn-operator {\n    background: #e74c3c;\n    color: white;\n}\n\n.btn-operator:hover {\n    background: #c0392b;\n}\n\n.btn-function {\n    background: #95a5a6;\n    color: white;\n}\n\n.btn-function:hover {\n    background: #7f8c8d;\n}\n\n.btn-scientific {\n    background: #9b59b6;\n    color: white;\n    font-size: 14px;\n}\n\n.btn-scientific:hover {\n    background: #8e44ad;\n}\n\n.btn-equals {\n    background: #27ae60;\n    color: white;\n    grid-row: span 1;\n}\n\n.btn-equals:hover {\n    background: #229954;\n}\n\n.mode-toggle {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    margin-top: 15px;\n    padding: 10px 0;\n}\n\n.btn-mode {\n    background: #f39c12;\n    color: white;\n    padding: 10px 15px;\n    border-radius: 8px;\n    font-size: 14px;\n}\n\n.btn-mode:hover {\n    background: #e67e22;\n}\n\n.mode-indicator {\n    font-size: 14px;\n    color: #2c3e50;\n    font-weight: 600;\n}\n\n/* 响应式设计 */\n@media (max-width: 480px) {\n    .calculator {\n        padding: 15px;\n        margin: 10px;\n    }\n    \n    .btn {\n        padding: 15px;\n        font-size: 14px;\n        min-height: 50px;\n    }\n    \n    .current {\n        font-size: 24px;\n    }\n    \n    .buttons {\n        gap: 8px;\n    }\n}\n\n/* 错误状态 */\n.error {\n    color: #e74c3c !important;\n}\n\n/* 动画效果 */\n@keyframes pulse {\n    0% { transform: scale(1); }\n    50% { transform: scale(1.05); }\n    100% { transform: scale(1); }\n}\n\n.btn-equals:active {\n    animation: pulse 0.3s ease;\n}\n"
+    }
+  ]
+}
