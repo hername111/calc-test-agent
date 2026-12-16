@@ -6,8 +6,7 @@
   "license": "MIT",
   "scripts": {
     "test:harness": "node harness/run_tests.cjs harness/example_tests.cjs",
-    "test:agent": "node harness/run_tests.cjs tests.js",
-    "pilot": "python -m agent.cli --task tasks/t1_expression.json --max-steps 8 --out results/pilot"
+    "test:unit": "python -m unittest discover -s tests -v"
   },
   "dependencies": {
     "playwright": "1.65.1"
