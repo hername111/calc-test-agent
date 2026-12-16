@@ -8,7 +8,7 @@
 - 正式实验：4 个任务 × 3 种条件（单轮基线、Agent v1、Agent v2）× 3 次重复 = 36 次独立运行；其中 v2 的 12 次是当前版本新跑，基线/v1 使用 `v1.0` tag 的归档数据。
 - 跨项目挑战：同一核心另对温度换算器、任务便签、订单结算三个不同挑战的 Web 项目各做 1 次运行，只新增 profile、driver、测试指南和任务文件。
 
-> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果在 `v1.0` tag，v2 的正式实验在 `v2.0` tag；当前版本（v4.0）在 v2 基础上增加 3 个跨项目挑战项目与结果，并把汇总脚本、原始截图生成脚本一并入库。
+> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果在 `v1.0` tag，v2 的正式实验在 `v2.0` tag；当前版本（v5.0）在 v2 基础上增加 3 个跨项目挑战项目、跨项目汇总与本地 Web 工作台。
 
 ## v2 新增能力
 
@@ -18,7 +18,7 @@
 4. **独立评审**：`review_tests` 用独立上下文审查需求、最终测试与最近运行，返回最多 2 条 gap；`finish` 要求审查晚于最近写入/运行。
 5. **最终测试一致性**：`finish` 拒绝“最新测试文件尚未执行”的提交；预算耗尽时宿主在结束前补跑一次并自动审查。
 
-主要代码在 `agent/`、`harness/`、`profiles/`；实验脚本在 `experiments/`。v2 的评分与人工裁决在 [`evaluation/v2/`](evaluation/v2/) 和 [`evaluation/overrides_v2.json`](evaluation/overrides_v2.json)。
+主要代码在 `agent/`、`harness/`、`profiles/`；本地使用界面在 `ui/`；实验脚本在 `experiments/`。v2 的评分与人工裁决在 [`evaluation/v2/`](evaluation/v2/) 和 [`evaluation/overrides_v2.json`](evaluation/overrides_v2.json)。
 
 ## 结果概览
 
@@ -48,6 +48,32 @@ v2（当前版本）的 12 次运行全部完成；v1/基线的 24 次运行来�
 
 跨项目汇总：[`evaluation/generality/summary.json`](evaluation/generality/summary.json)（由 `python -m experiments.summarize_generality` 从原始 trace 生成）；人工复核记录在 [`evaluation/generality/verdicts.json`](evaluation/generality/verdicts.json)，已知缺陷在 [`evaluation/generality_ground_truth.json`](evaluation/generality_ground_truth.json)。
 
+## 使用界面
+
+仓库自带一个本地 Web 工作台，方便选择项目、启动测试、查看实时执行和结果；不需要前端构建或 CDN：
+
+```bash
+export AGENT_LLM_API_KEY=...          # 或 DEEPSEEK_API_KEY
+python -m ui.server --port 8765
+# 浏览器打开 http://127.0.0.1:8765
+```
+
+主要功能：
+
+- 左侧选择 4 个项目和 7 个任务，显示预算与任务范围；右上“开始/停止”；
+- 五段流水线（理解、编写、真实执行、独立评审、证据提交）和实时日志；
+- 结束后显示缺陷、失败证据、语句行覆盖率、用例通过/失败、tokens、耗时与最终测试代码，可下载报告 JSON；
+- `runs/ui/` 保存每次本机运行，重启服务后仍可查看；
+- “载入已保存结果”可打开三个 v2 跨项目结果，不调用模型，方便对比；
+- API Key 只由服务端从环境变量读取，浏览器不接触；默认只监听 `127.0.0.1:8765`。
+
+截图脚本（需要 UI 服务已启动）：
+
+```bash
+node experiments/capture_ui_screenshots.cjs --mode example --example notes
+node experiments/capture_ui_screenshots.cjs --project profiles/notes.json --task D2
+```
+
 ## 重复与证据边界
 
 - v1 与基线结果由 `v1.0` tag 的代码和提示词产生；当前仓库的 v2 增加了 profile、契约、覆盖率、评审和最终一致性检查。报告明确区分归档数据与 v2 新数据，不能把 v1→v2 的全部差异归因于某一个模块。
@@ -72,6 +98,7 @@ results/formal/           v1 与基线的 trace、最终报告、测试代码
 results/formal_v2/        v2 的 trace、最终报告、测试代码
 results/generality_*/     三个额外项目的 trace、最终报告与测试代码
 experiments/              批量运行、评分、覆盖率、截图与报告绘图脚本
+ui/                       本地 Web 工作台后端、静态页面与项目目录
 tests/                    Agent 核心工具的单元测试
 ```
 

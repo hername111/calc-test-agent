@@ -1,0 +1,32 @@
+{
+  "projects": [
+    {
+      "profile": "profiles/calculator.json",
+      "icon": "🧮",
+      "description": "复杂状态、运算优先级、键盘映射与布局",
+      "challenge": ["状态机", "优先级", "键盘", "布局"],
+      "task_ids": ["T1", "T2", "T3", "T4"]
+    },
+    {
+      "profile": "profiles/converter.json",
+      "icon": "🌡️",
+      "description": "双向公式、负数/小数输入与错误提示",
+      "challenge": ["公式", "数值", "输入校验"],
+      "task_ids": ["D1"]
+    },
+    {
+      "profile": "profiles/notes.json",
+      "icon": "📝",
+      "description": "动态列表、localStorage 持久化与 HTML 注入",
+      "challenge": ["动态 DOM", "持久化", "安全"],
+      "task_ids": ["D2"]
+    },
+    {
+      "profile": "profiles/checkout.json",
+      "icon": "🧾",
+      "description": "异步计算、数量/价格校验与会员折扣",
+      "challenge": ["异步", "表单", "业务规则"],
+      "task_ids": ["D3"]
+    }
+  ]
+}

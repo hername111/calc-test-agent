@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CalcTestAgent 工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d756e'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial' font-size='28' font-weight='700' fill='white'%3ECT%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">CT</div>
+        <div>
+          <div class="brand-name">CalcTestAgent</div>
+          <div class="brand-sub">执行反馈测试工作台 · 真实 Chrome · 可追溯证据</div>
+        </div>
+      </div>
+      <div class="top-chips">
+        <span class="chip" id="key-chip"><i class="dot"></i><span>检查 API Key…</span></span>
+        <span class="chip" id="model-chip">deepseek-flash</span>
+        <span class="chip chip-muted">LOCAL · 127.0.0.1</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="left-panel">
+        <div class="eyebrow">STEP 01 <span>PROJECT</span></div>
+        <h1 class="panel-title">选择被测项目</h1>
+        <p class="panel-sub">只操作项目副本，不改目标仓库；同一核心切换 profile。</p>
+        <div id="project-grid" class="project-grid" aria-label="被测项目"></div>
+
+        <div class="eyebrow eyebrow-spaced">STEP 02 <span>TASK</span></div>
+        <h2 class="panel-title">选择测试任务</h2>
+        <div id="task-list" class="task-list" aria-label="测试任务"></div>
+
+        <div class="run-card">
+          <div class="run-card-head">
+            <div>
+              <div class="eyebrow">READY</div>
+              <div id="selected-summary" class="selected-summary">未选择任务</div>
+            </div>
+            <span id="budget-chip" class="mini-chip">—</span>
+          </div>
+          <p id="key-hint" class="hint">API Key 只由本地服务端读取，浏览器不接触。</p>
+        </div>
+
+        <div class="recent-block">
+          <div class="recent-head">
+            <span class="eyebrow">RECENT</span>
+            <span class="recent-label">最近运行</span>
+          </div>
+          <div id="recent-runs" class="recent-list"><span class="empty">还没有本机运行记录</span></div>
+        </div>
+
+        <div class="recent-block">
+          <div class="recent-head">
+            <span class="eyebrow">EXAMPLES</span>
+            <span class="recent-label">载入已保存结果（不调用模型）</span>
+          </div>
+          <div id="example-list" class="recent-list"><span class="empty">正在读取示例…</span></div>
+        </div>
+      </aside>
+
+      <section class="right-panel">
+        <div class="panel console-panel">
+          <div class="console-head">
+            <div>
+              <div class="eyebrow">RUN CONSOLE</div>
+              <h2 class="console-title">Agent 实时工作区</h2>
+            </div>
+            <div class="console-actions">
+              <span id="status-pill" class="status-pill status-idle">等待开始</span>
+              <button id="start-btn" class="primary-btn top-action" disabled>
+                <span class="btn-icon">▶</span> 开始测试
+              </button>
+              <button id="stop-btn" class="ghost-btn top-action" disabled>■ 停止</button>
+            </div>
+          </div>
+
+          <div class="run-identity">
+            <div class="run-id-block">
+              <span class="meta-label">当前任务</span>
+              <span id="run-task" class="run-task">选择左侧项目与任务</span>
+            </div>
+            <div class="run-id-block">
+              <span class="meta-label">Run</span>
+              <span id="run-id" class="run-meta-value">—</span>
+            </div>
+            <div class="run-id-block">
+              <span class="meta-label">模型</span>
+              <span id="run-model" class="run-meta-value">deepseek-flash</span>
+            </div>
+          </div>
+
+          <div id="pipeline" class="pipeline" aria-label="执行流水线">
+            <div class="stage" data-stage="read"><div class="stage-index">01</div><div class="stage-label">理解需求</div></div>
+            <div class="stage" data-stage="write"><div class="stage-index">02</div><div class="stage-label">编写测试</div></div>
+            <div class="stage" data-stage="run"><div class="stage-index">03</div><div class="stage-label">真实执行</div></div>
+            <div class="stage" data-stage="review"><div class="stage-index">04</div><div class="stage-label">独立评审</div></div>
+            <div class="stage" data-stage="finish"><div class="stage-index">05</div><div class="stage-label">证据提交</div></div>
+          </div>
+
+          <div class="console-bar">
+            <span class="console-bar-title"><i class="live-dot"></i> 实时日志</span>
+            <span id="step-count" class="console-bar-meta">0 步</span>
+          </div>
+          <pre id="console" class="console"><span class="console-empty">选择项目和任务，点击“开始测试”。Agent 会读取需求、写测试、在真实 Chrome 中执行，并把失败证据写入报告。</span></pre>
+        </div>
+
+        <div id="result-panel" class="panel result-panel is-hidden">
+          <div class="result-head">
+            <div>
+              <div class="eyebrow">FINAL REPORT</div>
+              <h2 class="console-title">测试结果与证据</h2>
+            </div>
+            <div class="result-actions">
+              <button id="download-btn" class="ghost-btn small" type="button">下载报告 JSON</button>
+            </div>
+          </div>
+          <div id="result-summary" class="result-summary"></div>
+          <div id="result-metrics" class="metrics-grid"></div>
+          <div class="result-section-head">
+            <span>缺陷报告</span>
+            <span id="defect-count" class="section-count"></span>
+          </div>
+          <div id="defects" class="defect-list"></div>
+          <details class="code-details">
+            <summary>查看最终测试代码</summary>
+            <pre id="test-code" class="test-code"></pre>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer class="footer">运行保存于 <code>runs/ui/</code> · 由本地 Python 服务驱动，无外部前端依赖</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
