@@ -1,0 +1,42 @@
+{
+  "created_at": "2026-12-16T21:00:23+0800",
+  "tasks": [
+    "T1",
+    "T2",
+    "T3",
+    "T4"
+  ],
+  "repeats": 3,
+  "conditions": [
+    "agent"
+  ],
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "max_tokens_per_call": "64000",
+  "temperature": 0.0,
+  "browser_channel": "chrome",
+  "profile": "profiles/calculator.json",
+  "workers": 3,
+  "sha256": {
+    "agent/llm.py": "b302017b5dfb68acd39fcffef938b665b9cbecfd9617ca1cdbbda4f7af08adbe",
+    "agent/loop.py": "77978de58a35787a69266ffbfbb17cf6b7c985e32843830148c5f98e6dd479e4",
+    "agent/prompts.py": "758fa650649fae3ae17c6aff9a50d6977340073409ed11fd2725907562ba216c",
+    "agent/tools.py": "f3f90b982a549c7fd4e1f9c7d96782e985e7eb3f707ae1843f7b9bd601243b8e",
+    "agent/project.py": "427ff0dd75901b4200538abed2fbf13c1951c160f637635a7bb24705f82a8e91",
+    "baseline/oneshot.py": "55e04b218365f332c4e6dd760895e565f03f57fc1782b5ae96c67662af1ebee8",
+    "profiles/calculator.json": "27a0436aee401aedb9f0028da2ad7e7de610c6de0b0547079af3e0dd727e187c",
+    "profiles/calculator_guide.md": "11d150849e759ded27827a6ada231b66f775dc7021661b55a6dbe53accf55f70",
+    "harness/driver.cjs": "2ec9fdf8666b601b2bfc6c693cab0692220d48ec65cab3b997496c247332bc90",
+    "harness/run_tests.cjs": "342bbd2db0c25b3a8a7ad9d780a2a89cd6dfa2132cd4a98f6809ec6ee5e5bc21",
+    "harness/coverage.cjs": "b13293335d31102ed0a71d6019a85f5113a85b991e395dd7c7a838cd6e6d130c",
+    "harness/validate_tests.cjs": "27f5809402df608fdef142ab560a2545f818db5643001bd66d1a5937fcb4ebb3",
+    "target/REQUIREMENTS.md": "d3be62c776196953cf857f4e507d91ade58d26b590751051a134f8dd66f82df3",
+    "target/calculator/script.js": "a87f1ca7db75a34038d8a3d189aa4da70a92db31d17117b2f9969003b294bfe4",
+    "target/calculator/index.html": "468bf4285bb0011f9c40ad66e7f4ae139339501225d7157242034e3a54ab01ec",
+    "target/calculator/style.css": "fb6f87f2537d18ee86ae26a11b52195e262964fc26d1cbdc7738253871f67607",
+    "tasks/t1_expression.json": "4dc7cbf3ae2f3053ebaf0ba0bcdb2718ddca24012e4559da2c381d316b623b95",
+    "tasks/t2_functions.json": "fc847b67ae3e00300c4ac47b5bcbaa3c987c223ededdd590f3bd4dc3b451d0da",
+    "tasks/t3_state.json": "e0ced18c754513648a36a05a68df2a3425b798a801a6a45fec81fbb35cc9cc94",
+    "tasks/t4_keyboard_layout.json": "f1bc99ae3110fe139e997bde637a7cd341c9cf7efab7439a7bc7467d736a3f4d"
+  }
+}

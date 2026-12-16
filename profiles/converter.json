@@ -1,0 +1,12 @@
+{
+  "id": "temperature-converter",
+  "name": "温度换算器",
+  "target_dir": "examples/temperature_converter",
+  "requirements": "REQUIREMENTS.md",
+  "test_guide": "profiles/converter_guide.md",
+  "app_html": "index.html",
+  "driver": "harness/converter_driver.cjs",
+  "coverage_files": ["app.js"],
+  "max_cases": 20,
+  "case_timeout_ms": 15000
+}

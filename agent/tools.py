@@ -61,7 +61,7 @@ TOOL_DEFS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "write_tests",
-            "description": "写入（覆盖）当前测试脚本。code 必须是完整的 CommonJS 测试文件，且 module.exports 一个用例数组。写入前会做语法检查。",
+            "description": "写入（覆盖）当前测试脚本。code 必须是完整的 CommonJS 测试文件，且 module.exports 一个用例数组。写入前会做语法、导出形状、用例数量和重名校验。",
             "parameters": {
                 "type": "object",
                 "properties": {"code": {"type": "string", "description": "完整测试文件源码"}},
@@ -73,7 +73,15 @@ TOOL_DEFS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "run_tests",
-            "description": "在真实 Chrome 中执行当前测试脚本。每个用例使用全新页面，返回 PASS/FAIL、失败信息、h.note 证据以及耗时。",
+            "description": "在真实 Chrome 中执行当前测试脚本。每个用例使用全新页面，返回 PASS/FAIL、失败信息、h.note 证据、耗时和目标脚本行覆盖率。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "review_tests",
+            "description": "请求独立评审模型审查当前最终测试与任务范围需求条款的覆盖关系，返回 gaps（需求条款、缺口描述、建议测试）。修改测试或重新执行测试后，必须再次调用；finish 要求最近一次测试执行之后存在未过期的最新审查。",
             "parameters": {"type": "object", "properties": {}, "required": []},
         },
     },
@@ -81,7 +89,7 @@ TOOL_DEFS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "finish",
-            "description": "提交最终测试报告并结束任务。缺陷必须由最近一次 run_tests 的失败用例支持；没有发现缺陷时 defects 为空数组。",
+            "description": "提交最终测试报告并结束任务。要求最近一次测试执行之后已调用过 review_tests；缺陷必须由最近一次 run_tests 的失败用例支持；没有发现缺陷时 defects 为空数组。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -121,16 +129,30 @@ def _truncate(value: Any, max_chars: int) -> str:
 
 
 class AgentTools:
-    def __init__(self, repo_root: Path, run_dir: Path, task: Dict[str, Any], max_test_runs: int = 6) -> None:
+    def __init__(
+        self,
+        repo_root: Path,
+        run_dir: Path,
+        task: Dict[str, Any],
+        project: Optional[Dict[str, Any]] = None,
+        max_test_runs: int = 8,
+    ) -> None:
         self.repo_root = repo_root.resolve()
         self.run_dir = run_dir.resolve()
         self.task = task
+        self.project = project or self._default_project()
         self.scope = set(task["scope"])
         self.max_test_runs = int(max_test_runs)
+        self.max_cases = int(self.project.get("max_cases", 40))
+        self.case_timeout_ms = int(self.project.get("case_timeout_ms", 20000))
         self.run_count = 0
+        self.tests_version = 0
+        self.review_count = 0
+        self.last_review: Optional[Dict[str, Any]] = None
         self.tests_path = self.run_dir / "tests.js"
         self.artifacts_dir = self.run_dir / "artifacts"
         self.last_run: Optional[Dict[str, Any]] = None
+        self.last_run_tests_version: Optional[int] = None
         self.final_report: Optional[Dict[str, Any]] = None
         self.finished = False
         self.history: List[Dict[str, Any]] = []
@@ -139,13 +161,18 @@ class AgentTools:
         if self.workspace.exists():
             shutil.rmtree(self.workspace)
         self.workspace.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(self.repo_root / "target", self.workspace, dirs_exist_ok=True)
+        shutil.copytree(Path(self.project["_target_abs"]), self.workspace, dirs_exist_ok=True)
 
         self.project_files: List[Path] = sorted(
             p for p in self.workspace.rglob("*") if p.is_file() and p.name != "tests.js"
         )
         # Only the target project is visible to the agent.
         self.allowed = {p.resolve() for p in self.project_files}
+
+    def _default_project(self) -> Dict[str, Any]:
+        from .project import DEFAULT_PROFILE, load_project
+
+        return load_project(DEFAULT_PROFILE, self.repo_root)
 
     # -------- path / file helpers --------
     def _resolve_project_path(self, raw: str) -> Path:
@@ -235,13 +262,37 @@ class AgentTools:
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or "").strip()
                 return "写入失败：Node 语法检查未通过，尚未替换当前测试文件。\n" + _truncate(detail, 4000)
+            validator = self.repo_root / "harness" / "validate_tests.cjs"
+            vproc = subprocess.run(
+                ["node", str(validator), str(temp_path), str(self.max_cases)],
+                cwd=str(self.workspace),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+            vout = (vproc.stdout or "").strip().splitlines()
+            vjson = None
+            if vout:
+                try:
+                    vjson = json.loads(vout[-1])
+                except json.JSONDecodeError:
+                    vjson = None
+            if vproc.returncode != 0 or not (vjson and vjson.get("ok")):
+                detail = vjson.get("errors") if isinstance(vjson, dict) else (vproc.stderr or vproc.stdout)
+                return (
+                    "写入失败：测试契约检查未通过，尚未替换当前测试文件。"
+                    f"（上限 {self.max_cases} 条，用例名需唯一）\n" + _truncate(detail, 4000)
+                )
             self.tests_path.write_text(code, encoding="utf-8")
+            self.tests_version += 1
         finally:
             try:
                 temp_path.unlink()
             except FileNotFoundError:
                 pass
-        return f"已写入测试文件（{len(code)} 字符）。请调用 run_tests 执行。"
+        return f"已写入测试文件（{len(code)} 字符，{vjson.get('count')} 条用例，契约检查通过）。请调用 run_tests 执行。"
 
     def _run_tests(self) -> str:
         if not self.tests_path.exists():
@@ -253,7 +304,13 @@ class AgentTools:
         self.run_count += 1
         runner = self.repo_root / "harness" / "run_tests.cjs"
         env = os.environ.copy()
-        env.setdefault("CASE_TIMEOUT_MS", "15000")
+        env["CASE_TIMEOUT_MS"] = str(self.case_timeout_ms)
+        env["MAX_CASES"] = str(self.max_cases)
+        env["TEST_DRIVER"] = self.project["_driver_abs"]
+        env["TARGET_APP_HTML"] = str(self.workspace / self.project["app_html"])
+        env["COVERAGE_FILES"] = ",".join(
+            str(self.workspace / rel) for rel in self.project.get("coverage_files", [])
+        )
         started = time.time()
         try:
             proc = subprocess.run(
@@ -289,6 +346,7 @@ class AgentTools:
             )
 
         self.last_run = result
+        self.last_run_tests_version = self.tests_version
         self.artifacts_dir.mkdir(parents=True, exist_ok=True)
         (self.artifacts_dir / f"run_{self.run_count}.json").write_text(
             json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -336,6 +394,7 @@ class AgentTools:
             "infrastructure_error": result.get("infrastructure_error"),
             "summary": result.get("summary"),
             "duration_ms": result.get("duration_ms"),
+            "coverage": result.get("coverage"),
             "cases": cases,
         }
 
@@ -346,6 +405,27 @@ class AgentTools:
             return (
                 "finish 被拒绝：最近一次 run_tests 存在基础设施/测试加载错误，不能基于该次运行提交报告。"
                 "请先修复测试脚本并重新 run_tests。",
+                False,
+            )
+        if self.last_run_tests_version != self.tests_version:
+            return (
+                "finish 被拒绝：最终测试文件在最近一次 run_tests 之后又被修改，当前文件尚未执行。"
+                "请先对当前最终测试调用 run_tests，再重新 review_tests，然后 finish。",
+                False,
+            )
+        if self.last_review is None:
+            return (
+                "finish 被拒绝：结束前必须先调用 review_tests，请独立评审模型审查当前最终测试；"
+                "若审查返回 gaps，请先补充测试并重新运行，然后再次 review_tests。",
+                False,
+            )
+        if (
+            self.last_review.get("tests_version") != self.tests_version
+            or self.last_review.get("run_count") != self.run_count
+        ):
+            return (
+                "finish 被拒绝：最近一次 review_tests 已经过期（之后写入了测试或重新运行过测试）。"
+                "请先再次调用 review_tests，再调用 finish。",
                 False,
             )
         summary = args.get("summary")
@@ -405,6 +485,10 @@ class AgentTools:
             "defects": cleaned,
             "last_run_summary": self.last_run.get("summary"),
             "run_count": self.run_count,
+            "tests_version": self.tests_version,
+            "review_count": self.review_count,
+            "review_summary": self.last_review.get("summary"),
+            "review_gaps": self.last_review.get("gaps", []),
             "submitted_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         }
         self.finished = True

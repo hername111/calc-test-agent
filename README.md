@@ -1,45 +1,66 @@
 # CalcTestAgent
 
-一个**执行反馈驱动**的 LLM 测试 Agent，以及围绕它的一整套可复现实验代码。Agent 在真实 Chrome 中运行自己编写的界面级测试，读取 PASS/FAIL、断言信息和 `h.note` 观察值，据此修订测试或提交有证据支持的缺陷报告；实验将其与同一模型的**单轮无反馈**基线在 4 个任务、3 次重复上进行比较。
+一个**执行反馈驱动**的 LLM 测试 Agent，以及围绕它的可复现实验代码。Agent 在真实 Chrome 中运行自己编写的界面级测试，读取 PASS/FAIL、断言信息、`h.note` 观察值和语句行覆盖率，据此修订测试或提交有证据支持的缺陷报告；实验将其与同一模型的**单轮无反馈**基线比较。
 
 - 被测项目：本学期《软件测试》实验二提供的 JavaScript 科学计算器（原样快照，`script.js` 的 SHA-256 为 `a87f1ca7...94bfe4`）。
 - 决策模型：DeepSeek `deepseek-flash`（DeepSeek V4.1 Flash），通过 OpenAI-compatible Chat Completions Tool Calls 调用。
 - 执行环境：Python 3.15（仅标准库） + Node.js 26 + Playwright 1.65.1 + 本机 Google Chrome 158。
-- 正式实验：4 个任务 × 2 个条件 × 3 次重复 = 24 次独立运行；原始 trace、测试代码、最终报告和统计脚本均在仓库内。
+- 正式实验：4 个任务 × 3 种条件（单轮基线、Agent v1、Agent v2）× 3 次重复 = 36 次独立运行；其中 v2 的 12 次是当前版本新跑，基线/v1 使用 `v1.0` tag 的归档数据。
 
-> 本仓库只包含**代码与实验数据**，不包含期末论文正文。
+> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果仍在 `v1.0` tag。
+
+## v2 新增能力
+
+1. **项目 profile**：`profiles/*.json` 配置 target、需求、应用入口、driver、测试指南和覆盖率文件；主提示词不再写死“科学计算器”。
+2. **测试契约校验**：`write_tests` 在语法检查外，还校验导出形状、用例数量、是否都有 `run`、名字是否唯一；非法写入不会替换当前测试。
+3. **覆盖率反馈**：`run_tests` 返回 V8 覆盖率经 Istanbul 转换后的语句行覆盖率和未覆盖行；覆盖率只作观测，不作为缺陷证据。
+4. **独立评审**：`review_tests` 用独立上下文审查需求、最终测试与最近运行，返回最多 2 条 gap；`finish` 要求审查晚于最近写入/运行。
+5. **最终测试一致性**：`finish` 拒绝“最新测试文件尚未执行”的提交；预算耗尽时宿主在结束前补跑一次并自动审查。
+
+主要代码在 `agent/`、`harness/`、`profiles/`；实验脚本在 `experiments/`。v2 的评分与人工裁决在 [`evaluation/v2/`](evaluation/v2/) 和 [`evaluation/overrides_v2.json`](evaluation/overrides_v2.json)。
 
 ## 结果概览
 
-见 [`evaluation/scores.json`](evaluation/scores.json)、[`evaluation/summary.md`](evaluation/summary.md) 与 [`results/formal/`](results/formal/)。正式实验的 24 次运行（4 任务 × 2 条件 × 3 重复）均完成；结果数字以 `evaluation/scores.json` 为准。
+v2（当前版本）的 12 次运行全部完成；v1/基线的 24 次运行来自 `v1.0` tag。结果以 [`evaluation/v2/scores.json`](evaluation/v2/scores.json)、[`evaluation/scores.json`](evaluation/scores.json) 为准；覆盖率由相同 harness 离线复跑最终测试得到，见 [`evaluation/coverage_v1.json`](evaluation/coverage_v1.json) 与 [`evaluation/coverage_v2.json`](evaluation/coverage_v2.json)。
 
-| 条件 | 任务级缺陷召回率（均值 ± SD） | 条目级报告准确率 | 证据支持率 | 报告条目数 | 平均 LLM 调用 | 平均总 tokens/次 | 平均墙钟耗时 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 单轮基线 | 0.944 ± 0.130 | 1.00 | 1.00 | 58（全部为真） | 1.00 | 32,784 | 128.1 秒 |
-| CalcTestAgent | 0.972 ± 0.096 | 1.00 | 1.00 | 44（全部为真） | 7.67 | 172,112 | 162.5 秒 |
+| 条件 | 任务级缺陷召回率（均值 ± SD） | 报告（真/假） | 行覆盖率 | 平均 tokens/次 | 平均 LLM 调用 | 平均耗时 |
+|---|---:|---:|---:|---:|---:|---:|
+| 单轮基线（v1.0 归档） | 0.944 ± 0.130 | 58/0 | 75.3% | 32,784 | 1.00 | 128.1 秒 |
+| Agent v1（v1.0 归档） | 0.972 ± 0.096 | 44/0 | 75.6% | 172,112 | 7.67 | 162.5 秒 |
+| **Agent v2（当前）** | **1.000 ± 0.000** | **52/0** | **77.2%** | 354,731 | 12.25 | 301.1 秒 |
 
-主要发现（供快速浏览，完整分析见论文）：
+三种条件的条目准确率和证据支持率均为 1.00，均无虚假或无失败证据的报告。v2 的关键点：
 
-- T1、T2、T4 上两种条件均达到召回率 1.00；差异只在 T3：Agent 为 0.889、基线为 0.778（两者均为 3 次重复的均值，SD 均为 0.192）。按任务—缺陷对计，Agent 检出 35/36，基线 34/36；跨任务合并后两者都覆盖了全部 11 个缺陷单元。
-- Agent 的条目级报告准确率与证据支持率均为 1.00，未出现虚假或无失败证据的报告；基线的 58 条报告也全部为真且有失败证据。基线更倾向于把同一缺陷拆成多个子条目。
-- Agent 的平均 token 成本约为基线的 5.25 倍，主要来自多轮上下文重发（prompt tokens 150,992 对 6,821）；基线的 completion tokens 反而更高（25,963 对 21,120）。
-- 12 次 Agent 运行中只出现了 2 次基础设施错误（均发生在 T1 第 3 次重复：用例数超过 40 条上限），Agent 两次识别并删减后成功完成；即执行反馈能修复生成测试自身的问题，但本实验中没有转化为更高的召回。
-- 反馈无法帮助修复从未写出的测试：T3 第 2 次重复中，Agent 的 R9.1 用例只覆盖了负数阶乘，漏掉了非整数阶乘；该 Agent 在 T2 全部 3 次和 T3 另外 2 次重复中均报告了该缺陷。
+- 检出 36/36 个任务—缺陷对；v1 为 35/36，基线为 34/36。差异只在 T3：v2 为 1.000，v1 为 0.889，基线为 0.778。
+- T3 r1 的独立评审明确指出“阶乘定义域只覆盖了负整数”，补测后报告 R9.1（非整数阶乘）；v1 的 T3 r2 漏掉了同一单元。
+- v2 有 4 次写入因用例数 41–44 超过 40 条上限被契约校验拒绝，最终 0 次基础设施错误；v1 的 T1 r3 曾因 41 条用例产生 2 次基础设施错误。
+- v2 平均成本约为 v1 的 2.06 倍、单轮基线的 10.8 倍；单轮基线仍是极具竞争力的低成本方案。
+- 泛化冒烟：仅切换 profile 后，同一核心在温度换算器（`examples/temperature_converter/`）完成 D1：20 个用例、100% 语句行覆盖、1 条真实 R2 缺陷、7 次 LLM 调用、42,507 tokens、1 次评审、45.7 秒。
 
-> 结论的边界：这是一个约 350 行、需求已显式化、单次提示可以容纳全部源码的教学项目。在这个“天花板”较低的设定下，强单轮基线已经非常有效，反馈 Agent 没有稳定的召回/准确率优势且成本更高；不能据此断言反馈在更大、更动态的项目中无价值，也不能断言单轮生成普遍足够。
+## 重复与证据边界
+
+- v1 与基线结果由 `v1.0` tag 的代码和提示词产生；当前仓库的 v2 增加了 profile、契约、覆盖率、评审和最终一致性检查。报告明确区分归档数据与 v2 新数据，不能把 v1→v2 的全部差异归因于某一个模块。
+- 11 个缺陷单元由作者整理、独立 Chrome DevTools Protocol 脚本复核并在实验前冻结；Agent 与基线都看不到 `evaluation/`。
+- 所有报告由作者逐条人工复核。v2 的 52 条主张中，有 1 条 R5.2 是 oracle 未单列但经复核为真的子表现，记录在 `evaluation/overrides_v2.json`（`EXTRA`，不改变 11 单元的召回率）。
+- 为公开发布，结果 JSON 中的本机绝对路径替换为 `<REPO>`、`<HW>` 等占位符；观测值、token 计数和报告内容未改动。
 
 ## 仓库结构
 
 ```text
-agent/                     Agent 主循环、LLM 客户端、提示词、工具与测试沙箱
-baseline/oneshot.py        同模型、同任务、同上下文的单轮无反馈基线
-harness/                   Playwright 驱动与测试运行器（真实 Chrome，每用例新页面）
-target/                    被测科学计算器源码快照 + 需求基线 R1–R11
-tasks/                      T1–T4 任务定义（范围、目标、预算）
-evaluation/                冻结的 ground truth、人工裁决覆盖、独立复核脚本与结果、评分结果
-experiments/               批量实验运行器与评分器
-results/formal/            正式实验的 trace、最终报告、测试代码与每次运行产物
-tests/                     Agent 核心工具的单元测试
+agent/                    决策循环、LLM 客户端、profile 加载、提示词、工具
+baseline/oneshot.py       同模型、同任务、同上下文的单轮无反馈基线
+harness/                  Playwright 驱动、测试运行器、覆盖率、契约校验、示例 driver
+profiles/                 calculator.json / converter.json 与测试指南
+target/                   科学计算器源码快照 + 需求基线 R1–R11
+tasks/                    T1–T4 任务定义（v2 预算 10 回合/6 次执行）与 D1 泛化任务
+examples/                 温度换算器泛化演示项目
+evaluation/               v1 的 ground truth、独立复核、评分与人工裁决
+evaluation/v2/            v2 的评分、汇总与报告复核表
+results/formal/           v1 与基线的 trace、最终报告、测试代码
+results/formal_v2/        v2 的 trace、最终报告、测试代码
+results/generality_converter/  泛化冒烟的 trace 与结果
+experiments/              批量运行、评分、覆盖率测量与报告绘图脚本
+tests/                    Agent 核心工具的单元测试
 ```
 
 ## 快速开始
@@ -54,18 +75,31 @@ export AGENT_LLM_MODEL="deepseek-flash"               # 可选
 export AGENT_MAX_TOKENS="64000"                        # 可选，单次模型调用输出上限
 export CALC_BROWSER_CHANNEL="chrome"                  # 可选：chrome / msedge
 
-# 1) 自检：示例测试应全部 PASS
+# 1) 自检：示例测试应全部 PASS，工具单测应全部通过
 node harness/run_tests.cjs harness/example_tests.cjs
+python -m unittest discover -s tests -v
 
-# 2) 运行一次 Agent（示例任务）
-python -m agent.cli --task tasks/t1_expression.json --out runs/t1_demo
+# 2) 运行一次 Agent（v2）
+python -m agent.cli --task tasks/t1_expression.json --profile profiles/calculator.json --out runs/t1_demo
 
-# 3) 运行一次单轮基线
-python -m baseline.oneshot --task tasks/t1_expression.json --out runs/t1_baseline
+# 3) 运行一次基线（单轮）
+python -m baseline.oneshot --task tasks/t1_expression.json --profile profiles/calculator.json --out runs/t1_baseline
 
-# 4) 复现完整实验（约 24 个运行；可用 --workers 控制并发）
+# 4) 复现 v2 的 12 次正式运行
+python -m experiments.run_experiment --out results/formal_v2 --conditions agent \
+  --repeats 3 --workers 3 --profile profiles/calculator.json
+
+# 5) 评分（需要人工裁决文件）并测量覆盖率
+python -m experiments.score --runs results/formal_v2 --out evaluation/v2 \
+  --overrides evaluation/overrides_v2.json
+python -m experiments.measure_coverage --root results/formal_v2 --out evaluation/coverage_v2.json
+```
+
+v1 与基线的 24 次运行在 `v1.0` tag；在 `v1.0` 的 checkout 上运行：
+
+```bash
 python -m experiments.run_experiment --out results/formal --repeats 3 --workers 3
-python -m experiments.score --runs results/formal
+python -m experiments.score --runs results/formal --out evaluation
 ```
 
 不需要 API key 的独立复核（真实 Chrome + CDP，复用仓库内 target 源码）：
@@ -74,47 +108,8 @@ python -m experiments.score --runs results/formal
 node evaluation/independent_check/verify.cjs
 ```
 
-## Agent 是什么、不是什么
+## 安全与许可
 
-- **是**：一个工具调用循环。模型每回合必须调用 `list_files` / `read_file` / `search_source` / `write_tests` / `run_tests` / `finish` 之一；测试运行器在真实 Chrome 中执行生成脚本；失败信息、断言输出和证据记录会回到下一回合的上下文中。`finish` 会校验每个缺陷是否至少引用了一条最近一次运行中**真实 FAIL** 的用例，并拒绝没有运行证据的报告。
-- **是**：一个受控评测。Agent 只能看到要求测试的项目副本与需求文件，看不到 ground truth、实验基线或其它运行；每个重复在独立工作区中运行；基线使用同一个模型、同一份需求、同一份项目快照和同一个浏览器运行器，只是模型只能进行一次调用且看不到执行结果。
-- **不是**：从零训练或微调的模型；**不是**只生成测试文本而从不执行；**不是**用测试数量或覆盖率直接宣称缺陷发现能力。评测以人工复核的缺陷清单、证据支持率和假阳性为判据。
+生成测试代码由 Node 在独立运行目录中执行；Agent 的文件工具只能读取当前项目副本，但 Node 本身没有容器级隔离。不要将本仓库直接指向不受信任的模型或生产代码；在真实项目中应使用容器/虚拟机并避免携带凭据。
 
-## 任务与判定
-
-任务定义在 `tasks/`：
-
-| 任务 | 主题 | 需求范围 | 含缺陷单元数 |
-|---|---|---|---:|
-| T1 | 表达式求值与隐式乘法 | R2.1–R2.4、R4.1 | 3 |
-| T2 | 科学函数、负数与复合参数 | R3.1–R3.3、R5.1–R5.2、R6.1、R7.1–R7.3 | 4 |
-| T3 | 清除语义与错误态恢复 | R8.1–R8.3、R9.1–R9.4 | 3（含与 T2 重叠的 ADD-02） |
-| T4 | 键盘入口与显示区布局 | R10.1、R11.1 | 2 |
-
-共 12 个任务-缺陷对、11 个不同缺陷单元。缺陷单元与需求条款的冻结映射见 [`evaluation/ground_truth.json`](evaluation/ground_truth.json)；独立复核的原始结论见 [`evaluation/independent_check/ground_truth.md`](evaluation/independent_check/ground_truth.md)。
-
-判定规则：
-
-1. **缺陷召回率**：任务范围内被检出的缺陷单元 / 全部范围内缺陷单元。检出要求最终报告有对应缺陷项、至少引用一条最近一次运行中 FAIL 的用例，并由作者对照真实观测复核。重复报告不重复计数，仅声称而无失败证据不计。
-2. **报告准确率**：在人工复核为真或假的报告条目中，真实条目数 / 全部条目数；无失败证据、但内容可能真实的条目单列为“无失败证据”，不计入召回。
-3. **证据支持率**：至少含一条 FAIL 证据用例的报告条目 / 全部报告条目。
-4. **成本**：API 实际返回的 prompt/completion/total tokens、模型调用次数、测试执行次数与墙钟耗时；墙钟耗时包含浏览器启动与测试执行。
-
-所有 24 次运行的报告均由作者逐条复核；自动映射见 `evaluation/claims_review.csv`，人工覆盖见 `evaluation/overrides.json`（本实验无需改判，文件内记录了复核结论）。
-
-> 为公开发布，`results/formal/` 与 `evaluation/independent_check/` 的原始 JSON 中本机绝对路径已替换为 `<REPO>`、`<LABS>`、`<HW>` 等占位符；观测值、token 计数、报告内容和判定结果未改动。
-
-## 被测项目与合规声明
-
-- 计算器源码来自课程实验二（`calculator-project/javascript`），本仓库只做了文件拷贝，未修改行为；候选修复不在本仓库范围内。
-- 需求基线 `target/REQUIREMENTS.md` 由本文作者根据项目功能、常规科学计算器语义与课程实验要求整理，供 Agent 与基线共同使用；不等于实验二报告中的“缺陷清单”。实验二报告声称的 8 个缺陷以及作者独立复核新增的 3 个缺陷只存在于 `evaluation/`，Agent 与基线均不可见。
-- 独立复核使用了另一套直接连接 Chrome DevTools Protocol 的脚本，没有复用 Playwright 运行器；复核脚本、原始结果和截图均在 `evaluation/independent_check/`。该复核纠正了实验二报告中的多处不准确表述（例如 CE 不会清空历史、`78 CE 9` 显示 9、40 位数字时模式按钮仍在视口内等），具体见复核结论文档。
-- 涉及的第三方工具均按其许可证使用：Playwright（Apache-2.0）、Node.js、Python、Google Chrome 等；参考论文和文档见报告参考文献。
-
-## 安全边界
-
-生成测试代码会由 Node 在隔离的运行目录中执行。该目录复制了被测项目，并限制 Agent 的文件工具只能读取该项目；但 Node 进程本身并没有容器级系统隔离。**不要**把本仓库直接指向不受信任的模型或生产代码。对真实项目运行时，建议将运行器放入容器/虚拟机，并在没有凭据的账户下执行。
-
-## 许可
-
-MIT License，见 [LICENSE](LICENSE)。
+MIT License，见 [LICENSE](LICENSE)。第三方工具按其许可证使用：Playwright（Apache-2.0）、Node.js、Python、Google Chrome 等；参考论文与文档见报告参考文献。

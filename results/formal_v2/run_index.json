@@ -1,0 +1,86 @@
+[
+  {
+    "condition": "agent",
+    "task": "T1",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 205.3s"
+  },
+  {
+    "condition": "agent",
+    "task": "T1",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 324.0s"
+  },
+  {
+    "condition": "agent",
+    "task": "T1",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 395.9s"
+  },
+  {
+    "condition": "agent",
+    "task": "T2",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 262.3s"
+  },
+  {
+    "condition": "agent",
+    "task": "T2",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 301.6s"
+  },
+  {
+    "condition": "agent",
+    "task": "T2",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 257.2s"
+  },
+  {
+    "condition": "agent",
+    "task": "T3",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 338.1s"
+  },
+  {
+    "condition": "agent",
+    "task": "T3",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 344.1s"
+  },
+  {
+    "condition": "agent",
+    "task": "T3",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 346.2s"
+  },
+  {
+    "condition": "agent",
+    "task": "T4",
+    "repeat": 1,
+    "returncode": 0,
+    "info": "ok in 286.1s"
+  },
+  {
+    "condition": "agent",
+    "task": "T4",
+    "repeat": 2,
+    "returncode": 0,
+    "info": "ok in 204.3s"
+  },
+  {
+    "condition": "agent",
+    "task": "T4",
+    "repeat": 3,
+    "returncode": 0,
+    "info": "ok in 351.1s"
+  }
+]

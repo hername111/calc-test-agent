@@ -1,0 +1,12 @@
+{
+  "id": "sci-calc-js",
+  "name": "JavaScript 科学计算器",
+  "target_dir": "target",
+  "requirements": "REQUIREMENTS.md",
+  "test_guide": "profiles/calculator_guide.md",
+  "app_html": "calculator/index.html",
+  "driver": "harness/driver.cjs",
+  "coverage_files": ["calculator/script.js"],
+  "max_cases": 40,
+  "case_timeout_ms": 20000
+}

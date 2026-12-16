@@ -10,11 +10,20 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { launchBrowser, newPage, gotoApp, makeHelper } = require('./driver.cjs');
+const driverPath = process.env.TEST_DRIVER
+  ? path.resolve(process.cwd(), process.env.TEST_DRIVER)
+  : path.join(__dirname, 'driver.cjs');
+const { launchBrowser, newPage, gotoApp, makeHelper } = require(driverPath);
+const { CoverageAccumulator } = require('./coverage.cjs');
 
-const MAX_CASES = 40;
+const MAX_CASES = Number(process.env.MAX_CASES || 40);
 const CASE_TIMEOUT_MS = Number(process.env.CASE_TIMEOUT_MS || 20000);
 const MAX_ERROR_CHARS = 1800;
+const COVERAGE_FILES = (process.env.COVERAGE_FILES || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+  .map((s) => path.resolve(process.cwd(), s));
 
 function truncate(value, max) {
   const s = String(value == null ? '' : value);
@@ -31,6 +40,7 @@ async function main() {
     infrastructure_error: null,
     cases: [],
     summary: null,
+    coverage: null,
     duration_ms: 0,
   };
   const t0 = Date.now();
@@ -66,6 +76,7 @@ async function main() {
     return;
   }
 
+  const coverage = COVERAGE_FILES.length ? new CoverageAccumulator(COVERAGE_FILES) : null;
   try {
     for (const testCase of cases) {
       const caseResult = {
@@ -77,12 +88,18 @@ async function main() {
       };
       const c0 = Date.now();
       let context;
+      let page;
+      let coverageEntries = null;
       const h = { notes: [] };
       try {
         const opened = await newPage(browser);
         context = opened.context;
-        await gotoApp(opened.page);
-        const helper = makeHelper(opened.page);
+        page = opened.page;
+        if (coverage && coverage.enabled) {
+          try { await page.coverage.startJSCoverage(); } catch (_) { /* coverage is best-effort */ }
+        }
+        await gotoApp(page);
+        const helper = makeHelper(page);
         Object.assign(h, helper);
         await Promise.race([
           Promise.resolve().then(() => testCase.run(h)),
@@ -95,6 +112,10 @@ async function main() {
         caseResult.error = truncate((error && error.stack) || error, MAX_ERROR_CHARS);
       } finally {
         caseResult.notes = Array.isArray(h.notes) ? h.notes : [];
+        if (coverage && coverage.enabled && page) {
+          try { coverageEntries = await page.coverage.stopJSCoverage(); } catch (_) { /* ignore */ }
+        }
+        if (coverage && coverageEntries) await coverage.add(coverageEntries);
         caseResult.duration_ms = Date.now() - c0;
         if (context) {
           try { await context.close(); } catch (_) { /* ignore */ }
@@ -105,6 +126,8 @@ async function main() {
   } finally {
     try { await browser.close(); } catch (_) { /* ignore */ }
   }
+
+  if (coverage) result.coverage = coverage.report();
 
   const passed = result.cases.filter((c) => c.status === 'passed').length;
   result.summary = {
@@ -140,6 +163,11 @@ function finish(result) {
       '汇总: total=' + result.summary.total + ' passed=' + result.summary.passed +
         ' failed=' + result.summary.failed + ' duration_ms=' + result.duration_ms
     );
+  }
+  if (result.coverage && result.coverage.files) {
+    for (const f of result.coverage.files) {
+      console.log('覆盖率: ' + f.file + ' ' + f.lines_covered + '/' + f.lines_total + ' (' + f.percent + '%)');
+    }
   }
   console.log('RESULTS_JSON_BEGIN');
   console.log(JSON.stringify(result));

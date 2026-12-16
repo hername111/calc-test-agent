@@ -1,0 +1,13 @@
+{
+  "reviewed_at": "2026-12-16T21:25:00+08:00",
+  "items": [
+    {
+      "run": "agent/T2/r2",
+      "index": 1,
+      "requirement": "R5.2",
+      "verdict": "true",
+      "map_to": "EXTRA",
+      "note": "经复核为真：(-2^2) 点在界面显示“错误”。R5.2 的负号/幂组合是 oracle 未单列的真实子表现，按 EXTRA 记录，不改变 11 个缺陷单元的召回率。"
+    }
+  ]
+}

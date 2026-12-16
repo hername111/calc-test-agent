@@ -41,6 +41,7 @@ def snapshot_config(args, files: List[str]) -> Dict:
         "max_tokens_per_call": os.environ.get("AGENT_MAX_TOKENS"),
         "temperature": 0.0,
         "browser_channel": os.environ.get("CALC_BROWSER_CHANNEL") or "chrome (with msedge fallback)",
+        "profile": getattr(args, "profile", "profiles/calculator.json"),
         "workers": args.workers,
         "sha256": {name: sha256(REPO / name) for name in files},
     }
@@ -68,6 +69,7 @@ def run_one(condition: str, task_id: str, repeat: int, args) -> Tuple[str, str, 
             sys.executable, "-m", "agent.cli",
             "--task", str(task_path),
             "--out", str(run_dir),
+            "--profile", args.profile,
             "--repeat", str(repeat),
             "--condition", "agent",
         ]
@@ -76,6 +78,7 @@ def run_one(condition: str, task_id: str, repeat: int, args) -> Tuple[str, str, 
             sys.executable, "-m", "baseline.oneshot",
             "--task", str(task_path),
             "--out", str(run_dir),
+            "--profile", args.profile,
             "--repeat", str(repeat),
         ]
     else:
@@ -100,6 +103,7 @@ def run_one(condition: str, task_id: str, repeat: int, args) -> Tuple[str, str, 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="results/formal")
+    parser.add_argument("--profile", default="profiles/calculator.json")
     parser.add_argument("--tasks", default="T1,T2,T3,T4")
     parser.add_argument("--conditions", default="agent,oneshot")
     parser.add_argument("--repeats", type=int, default=3)
@@ -121,7 +125,9 @@ def main(argv=None) -> int:
         args,
         [
             "agent/llm.py", "agent/loop.py", "agent/prompts.py", "agent/tools.py",
-            "baseline/oneshot.py", "harness/driver.cjs", "harness/run_tests.cjs",
+            "agent/project.py", "baseline/oneshot.py", "profiles/calculator.json",
+            "profiles/calculator_guide.md", "harness/driver.cjs", "harness/run_tests.cjs",
+            "harness/coverage.cjs", "harness/validate_tests.cjs",
             "target/REQUIREMENTS.md", "target/calculator/script.js",
             "target/calculator/index.html", "target/calculator/style.css",
             "tasks/t1_expression.json", "tasks/t2_functions.json",

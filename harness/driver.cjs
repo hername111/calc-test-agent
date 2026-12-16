@@ -10,7 +10,9 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
-const APP_HTML = path.resolve(__dirname, '..', 'target', 'calculator', 'index.html');
+const APP_HTML = process.env.TARGET_APP_HTML
+  ? path.resolve(process.cwd(), process.env.TARGET_APP_HTML)
+  : path.resolve(__dirname, '..', 'target', 'calculator', 'index.html');
 
 async function launchBrowser() {
   const channels = [process.env.CALC_BROWSER_CHANNEL, 'chrome', 'msedge']

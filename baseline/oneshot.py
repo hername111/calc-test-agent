@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from agent.llm import LLMClient, LLMError
-from agent.prompts import BASELINE_SYSTEM_PROMPT, baseline_user_prompt
+from agent.project import DEFAULT_PROFILE, load_project
+from agent.prompts import baseline_system_prompt, baseline_user_prompt
 
 SUBMIT_TOOL: Dict[str, Any] = {
     "type": "function",
@@ -65,15 +66,28 @@ def parse_result(stdout: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def execute_tests(repo_root: Path, run_dir: Path, tests_code: str, max_wait: int = 180) -> Dict[str, Any]:
+def execute_tests(
+    repo_root: Path,
+    run_dir: Path,
+    tests_code: str,
+    project: Optional[Dict[str, Any]] = None,
+    max_wait: int = 180,
+) -> Dict[str, Any]:
+    project = project or load_project(DEFAULT_PROFILE, repo_root)
     workspace = run_dir / "workspace"
     if workspace.exists():
         shutil.rmtree(workspace)
-    shutil.copytree(repo_root / "target", workspace)
+    shutil.copytree(Path(project["_target_abs"]), workspace)
     tests_path = run_dir / "tests.js"
     tests_path.write_text(tests_code, encoding="utf-8")
     runner = repo_root / "harness" / "run_tests.cjs"
     started = time.time()
+    env = os.environ.copy()
+    env["CASE_TIMEOUT_MS"] = str(project.get("case_timeout_ms", 20000))
+    env["MAX_CASES"] = str(project.get("max_cases", 40))
+    env["TEST_DRIVER"] = project["_driver_abs"]
+    env["TARGET_APP_HTML"] = str(workspace / project["app_html"])
+    env["COVERAGE_FILES"] = ",".join(str(workspace / rel) for rel in project.get("coverage_files", []))
     try:
         proc = subprocess.run(
             ["node", str(runner), str(tests_path)],
@@ -83,7 +97,7 @@ def execute_tests(repo_root: Path, run_dir: Path, tests_code: str, max_wait: int
             encoding="utf-8",
             errors="replace",
             timeout=max_wait,
-            env=os.environ.copy(),
+            env=env,
         )
     except subprocess.TimeoutExpired:
         return {
@@ -106,17 +120,7 @@ def execute_tests(repo_root: Path, run_dir: Path, tests_code: str, max_wait: int
     artifacts = run_dir / "artifacts"
     artifacts.mkdir(parents=True, exist_ok=True)
     (artifacts / "last_run.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    # Keep only the application copy needed to interpret the run.
-    for child in list(workspace.iterdir()):
-        if child.name == "calculator":
-            continue
-        if child.is_dir():
-            shutil.rmtree(child, ignore_errors=True)
-        else:
-            try:
-                child.unlink()
-            except OSError:
-                pass
+    shutil.rmtree(workspace, ignore_errors=True)
     return result
 
 
@@ -134,17 +138,20 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="单轮基线测试生成")
     parser.add_argument("--task", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--profile", default=DEFAULT_PROFILE)
     parser.add_argument("--repeat", type=int, default=0)
     parser.add_argument("--run-tests", action="store_true", default=True)
     args = parser.parse_args(argv)
 
     repo_root = Path(__file__).resolve().parent.parent
     task = load_task(Path(args.task))
+    project = load_project(args.profile, repo_root)
     run_dir = Path(args.out).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
     files = {}
-    for name in ["REQUIREMENTS.md", "calculator/index.html", "calculator/script.js", "calculator/style.css"]:
-        files[name] = (repo_root / "target" / name).read_text(encoding="utf-8")
+    target_dir = Path(project["_target_abs"])
+    for path in sorted(p for p in target_dir.rglob("*") if p.is_file()):
+        files[path.relative_to(target_dir).as_posix()] = path.read_text(encoding="utf-8", errors="replace")
 
     started = time.time()
     status = "running"
@@ -156,8 +163,8 @@ def main(argv=None) -> int:
     last_run: Optional[Dict[str, Any]] = None
     usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
     messages = [
-        {"role": "system", "content": BASELINE_SYSTEM_PROMPT},
-        {"role": "user", "content": baseline_user_prompt(task, files)},
+        {"role": "system", "content": baseline_system_prompt(project)},
+        {"role": "user", "content": baseline_user_prompt(task, project, files)},
     ]
 
     try:
@@ -219,7 +226,7 @@ def main(argv=None) -> int:
         status = "generation_error"
 
     if tests_code and args.run_tests:
-        last_run = execute_tests(repo_root, run_dir, tests_code)
+        last_run = execute_tests(repo_root, run_dir, tests_code, project=project)
         if final_report is not None:
             final_report["last_run_summary"] = (last_run or {}).get("summary")
         execution_ok = bool(last_run) and not last_run.get("infrastructure_error")
@@ -232,6 +239,7 @@ def main(argv=None) -> int:
         "repeat": args.repeat,
         "task_id": task["id"],
         "task": task,
+        "project": {"id": project["id"], "name": project["name"]},
         "model": os.environ.get("AGENT_LLM_MODEL") or "deepseek-flash",
         "base_url": (os.environ.get("AGENT_LLM_BASE_URL") or "https://api.deepseek.com").rstrip("/"),
         "started_at": started,
@@ -258,6 +266,7 @@ def main(argv=None) -> int:
         "condition": "oneshot",
         "repeat": args.repeat,
         "task_id": task["id"],
+        "project": project["id"],
         "model": trace["model"],
         "status": status,
         "finish_success": trace["finish_success"],

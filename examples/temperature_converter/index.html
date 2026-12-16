@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>温度换算器</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>温度换算器</h1>
+    <label for="value">温度数值</label>
+    <input id="value" type="text" inputmode="decimal" placeholder="例如 32">
+    <div class="actions">
+      <button onclick="convertCtoF()">摄氏度 → 华氏度</button>
+      <button onclick="convertFtoC()">华氏度 → 摄氏度</button>
+    </div>
+    <div id="result" class="result">--</div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

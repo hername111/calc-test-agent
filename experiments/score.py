@@ -39,10 +39,11 @@ REQ_TO_UNIT = {
 }
 
 
-def load_overrides() -> Dict[str, Dict[str, Any]]:
-    if not OVERRIDES_PATH.exists():
+def load_overrides(path: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    path = path or OVERRIDES_PATH
+    if not path.exists():
         return {}
-    data = json.loads(OVERRIDES_PATH.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
     result: Dict[str, Dict[str, Any]] = {}
     for item in data.get("items", data if isinstance(data, list) else []):
         key = f"{item['run']}#{item['index']}"
@@ -62,6 +63,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", default="results/formal")
     parser.add_argument("--out", default="evaluation")
+    parser.add_argument("--overrides", default=str(OVERRIDES_PATH))
     args = parser.parse_args(argv)
     runs_root = (REPO / args.runs).resolve()
     out_dir = (REPO / args.out).resolve()
@@ -72,7 +74,7 @@ def main(argv=None) -> int:
     for unit in gt["units"]:
         for unit_task in unit.get("tasks") or [unit.get("task")]:
             scope_units[unit_task].append(unit["id"])
-    overrides = load_overrides()
+    overrides = load_overrides(Path(args.overrides))
 
     run_records: List[Dict[str, Any]] = []
     review_rows: List[Dict[str, Any]] = []
@@ -197,6 +199,15 @@ def main(argv=None) -> int:
                     1 for h in tool_history
                     if h.get("tool") == "finish" and "finish 被拒绝" in str(h.get("result", ""))
                 )
+                contract_error_events = sum(
+                    1 for h in tool_history
+                    if h.get("tool") == "write_tests" and "契约检查未通过" in str(h.get("result", ""))
+                )
+                llm_call_list = trace.get("llm_calls") or []
+                reviewer_calls = sum(1 for c in llm_call_list if c.get("role") == "reviewer")
+                reviews = trace.get("reviews") or []
+                review_gaps_reported = sum(len(r.get("gaps") or []) for r in reviews)
+                last_review_gaps = len(reviews[-1].get("gaps") or []) if reviews else 0
                 run_records.append(
                     {
                         "condition": condition,
@@ -219,9 +230,15 @@ def main(argv=None) -> int:
                         "test_passed": (last_run.get("summary") or {}).get("passed"),
                         "test_failed": (last_run.get("summary") or {}).get("failed"),
                         "llm_calls": trace.get("llm_call_count"),
+                        "reviewer_calls": reviewer_calls,
+                        "main_llm_calls": max(0, int(trace.get("llm_call_count") or 0) - reviewer_calls),
+                        "reviews": len(reviews),
+                        "review_gaps_reported": review_gaps_reported,
+                        "last_review_gaps": last_review_gaps,
                         "run_tests": trace.get("run_tests_count"),
                         "infra_error_events": infra_error_events,
                         "syntax_error_events": syntax_error_events,
+                        "contract_error_events": contract_error_events,
                         "finish_rejections": finish_rejections,
                         "finalization_attempts": trace.get("finalization_attempts", 0),
                         "prompt_tokens": usage.get("prompt_tokens", 0),
@@ -271,7 +288,11 @@ def main(argv=None) -> int:
             "mean_run_tests": average([r["run_tests"] or 0 for r in records]),
             "total_infra_error_events": sum(r["infra_error_events"] for r in records),
             "total_syntax_error_events": sum(r["syntax_error_events"] for r in records),
+            "total_contract_error_events": sum(r["contract_error_events"] for r in records),
             "total_finish_rejections": sum(r["finish_rejections"] for r in records),
+            "total_reviews": sum(r["reviews"] for r in records),
+            "total_review_gaps_reported": sum(r["review_gaps_reported"] for r in records),
+            "mean_reviewer_calls": average([r["reviewer_calls"] for r in records]),
             "mean_finalization_attempts": average([r["finalization_attempts"] for r in records]),
             "mean_duration_ms": average([r["duration_ms"] or 0 for r in records]),
             "total_tokens": sum(r["total_tokens"] for r in records),
