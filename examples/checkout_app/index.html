@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>订单结算</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>订单结算</h1>
+    <div class="row">
+      <label for="price">单价</label>
+      <input id="price" type="number" step="0.01" value="100">
+    </div>
+    <div class="row">
+      <label for="qty">数量</label>
+      <input id="qty" type="number" step="1" value="1">
+    </div>
+    <div class="row">
+      <label for="coupon">优惠码</label>
+      <input id="coupon" type="text" placeholder="例如 SAVE10">
+    </div>
+    <label class="check"><input id="member" type="checkbox"> 会员（9 折）</label>
+    <button id="calc" onclick="calculate()">计算</button>
+    <p id="status" class="status" aria-live="polite"></p>
+    <p class="total-label">应付金额</p>
+    <p id="total" class="total">0.00</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

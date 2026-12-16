@@ -1,0 +1,12 @@
+{
+  "id": "notes-app",
+  "name": "任务便签",
+  "target_dir": "examples/notes_app",
+  "requirements": "REQUIREMENTS.md",
+  "test_guide": "profiles/notes_guide.md",
+  "app_html": "index.html",
+  "driver": "harness/notes_driver.cjs",
+  "coverage_files": ["app.js"],
+  "max_cases": 25,
+  "case_timeout_ms": 15000
+}

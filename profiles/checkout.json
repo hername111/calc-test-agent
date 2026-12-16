@@ -1,0 +1,12 @@
+{
+  "id": "checkout-app",
+  "name": "订单结算",
+  "target_dir": "examples/checkout_app",
+  "requirements": "REQUIREMENTS.md",
+  "test_guide": "profiles/checkout_guide.md",
+  "app_html": "index.html",
+  "driver": "harness/checkout_driver.cjs",
+  "coverage_files": ["app.js"],
+  "max_cases": 25,
+  "case_timeout_ms": 15000
+}

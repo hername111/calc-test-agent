@@ -6,8 +6,9 @@
 - 决策模型：DeepSeek `deepseek-flash`（DeepSeek V4.1 Flash），通过 OpenAI-compatible Chat Completions Tool Calls 调用。
 - 执行环境：Python 3.15（仅标准库） + Node.js 26 + Playwright 1.65.1 + 本机 Google Chrome 158。
 - 正式实验：4 个任务 × 3 种条件（单轮基线、Agent v1、Agent v2）× 3 次重复 = 36 次独立运行；其中 v2 的 12 次是当前版本新跑，基线/v1 使用 `v1.0` tag 的归档数据。
+- 跨项目挑战：同一核心另对温度换算器、任务便签、订单结算三个不同挑战的 Web 项目各做 1 次运行，只新增 profile、driver、测试指南和任务文件。
 
-> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果仍在 `v1.0` tag。
+> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果在 `v1.0` tag，v2 的正式实验在 `v2.0` tag；当前版本在 v2 基础上增加 3 个跨项目挑战项目与结果。
 
 ## v2 新增能力
 
@@ -35,7 +36,15 @@ v2（当前版本）的 12 次运行全部完成；v1/基线的 24 次运行来�
 - T3 r1 的独立评审明确指出“阶乘定义域只覆盖了负整数”，补测后报告 R9.1（非整数阶乘）；v1 的 T3 r2 漏掉了同一单元。
 - v2 有 4 次写入因用例数 41–44 超过 40 条上限被契约校验拒绝，最终 0 次基础设施错误；v1 的 T1 r3 曾因 41 条用例产生 2 次基础设施错误。
 - v2 平均成本约为 v1 的 2.06 倍、单轮基线的 10.8 倍；单轮基线仍是极具竞争力的低成本方案。
-- 泛化冒烟：仅切换 profile 后，同一核心在温度换算器（`examples/temperature_converter/`）完成 D1：20 个用例、100% 语句行覆盖、1 条真实 R2 缺陷、7 次 LLM 调用、42,507 tokens、1 次评审、45.7 秒。
+- 泛化挑战：仅切换 profile 后，同一核心在三个不同挑战的 Web 项目上各运行 1 次 v2，结果如下；它们都只新增配置、driver、测试指南和任务，核心代码没有项目名。
+
+| 额外项目（任务） | 主要挑战 | 发现/已知 | 用例 | 行覆盖率 | tokens | 调用 | 耗时 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 温度换算器（D1） | 双向公式、负数/小数、错误输入 | 1/1 | 20 | 100% | 42,507 | 7 | 45.7 秒 |
+| 任务便签（D2） | 动态列表、localStorage 持久化、HTML 注入 | 3/3 | 18 | 93.3% | 86,420 | 9 | 87.1 秒 |
+| 订单结算（D3） | 异步 UI、数量/价格校验、折扣叠加 | 4/4 | 24 | 100% | 145,651 | 11 | 152.9 秒 |
+
+三个额外项目共发现 8/8 个已知/预置缺陷、执行 62 个用例；加上主实验，v2 在 4 个项目中累计执行 468 个用例、提交 60 条有失败证据的缺陷主张。三个额外项目各只有 1 次运行、没有基线对照，定位是泛化冒烟，不是完整对照实验。
 
 ## 重复与证据边界
 
@@ -50,16 +59,16 @@ v2（当前版本）的 12 次运行全部完成；v1/基线的 24 次运行来�
 agent/                    决策循环、LLM 客户端、profile 加载、提示词、工具
 baseline/oneshot.py       同模型、同任务、同上下文的单轮无反馈基线
 harness/                  Playwright 驱动、测试运行器、覆盖率、契约校验、示例 driver
-profiles/                 calculator.json / converter.json 与测试指南
+profiles/                 calculator / converter / notes / checkout 及测试指南
 target/                   科学计算器源码快照 + 需求基线 R1–R11
-tasks/                    T1–T4 任务定义（v2 预算 10 回合/6 次执行）与 D1 泛化任务
-examples/                 温度换算器泛化演示项目
+tasks/                    T1–T4 主任务与 D1–D3 跨项目任务
+examples/                 温度换算器、任务便签、订单结算三个泛化挑战项目
 evaluation/               v1 的 ground truth、独立复核、评分与人工裁决
 evaluation/v2/            v2 的评分、汇总与报告复核表
 results/formal/           v1 与基线的 trace、最终报告、测试代码
 results/formal_v2/        v2 的 trace、最终报告、测试代码
-results/generality_converter/  泛化冒烟的 trace 与结果
-experiments/              批量运行、评分、覆盖率测量与报告绘图脚本
+results/generality_*/     三个额外项目的 trace、最终报告与测试代码
+experiments/              批量运行、评分、覆盖率、截图与报告绘图脚本
 tests/                    Agent 核心工具的单元测试
 ```
 
@@ -84,6 +93,11 @@ python -m agent.cli --task tasks/t1_expression.json --profile profiles/calculato
 
 # 3) 运行一次基线（单轮）
 python -m baseline.oneshot --task tasks/t1_expression.json --profile profiles/calculator.json --out runs/t1_baseline
+
+# 3b) 三个跨项目挑战（同一核心，仅切换 profile）
+python -m agent.cli --task tasks/d1_converter.json --profile profiles/converter.json --out runs/converter_demo
+python -m agent.cli --task tasks/d2_notes.json --profile profiles/notes.json --out runs/notes_demo
+python -m agent.cli --task tasks/d3_checkout.json --profile profiles/checkout.json --out runs/checkout_demo
 
 # 4) 复现 v2 的 12 次正式运行
 python -m experiments.run_experiment --out results/formal_v2 --conditions agent \

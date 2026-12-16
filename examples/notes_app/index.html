@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>任务便签</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>任务便签</h1>
+    <div class="composer">
+      <label for="note-input" class="sr-only">便签内容</label>
+      <input id="note-input" type="text" placeholder="写一条便签，例如：买牛奶">
+      <button id="add" onclick="addNote()">添加</button>
+    </div>
+    <p id="message" class="message" aria-live="polite"></p>
+    <p id="empty" class="empty">还没有便签</p>
+    <ul id="notes" class="notes"></ul>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
