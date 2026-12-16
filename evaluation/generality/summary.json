@@ -1,0 +1,102 @@
+{
+  "schema": "calc-test-agent/generality-summary/v1",
+  "main": {
+    "project": "科学计算器",
+    "runs": 12,
+    "cases": 406,
+    "claims": 52,
+    "claims_true": 52,
+    "evidence_supported": 52,
+    "coverage_mean": 77.15,
+    "tokens": 4256774,
+    "llm_calls": 147,
+    "reviews": 23,
+    "review_gaps": 31,
+    "duration_ms": 3612769
+  },
+  "extras": [
+    {
+      "task_id": "D1",
+      "project": "温度换算器",
+      "cases": 20,
+      "coverage": 100.0,
+      "claims": 1,
+      "claims_true": 1,
+      "evidence_supported": 1,
+      "known_total": 1,
+      "known_found": 1,
+      "known_found_requirements": [
+        "R2"
+      ],
+      "tokens": 42507,
+      "llm_calls": 7,
+      "reviews": 1,
+      "duration_ms": 45746
+    },
+    {
+      "task_id": "D2",
+      "project": "任务便签",
+      "cases": 18,
+      "coverage": 93.3,
+      "claims": 3,
+      "claims_true": 3,
+      "evidence_supported": 3,
+      "known_total": 3,
+      "known_found": 3,
+      "known_found_requirements": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "tokens": 86420,
+      "llm_calls": 9,
+      "reviews": 1,
+      "duration_ms": 87137
+    },
+    {
+      "task_id": "D3",
+      "project": "订单结算",
+      "cases": 24,
+      "coverage": 100.0,
+      "claims": 4,
+      "claims_true": 4,
+      "evidence_supported": 4,
+      "known_total": 4,
+      "known_found": 4,
+      "known_found_requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "tokens": 145651,
+      "llm_calls": 11,
+      "reviews": 2,
+      "duration_ms": 152921
+    }
+  ],
+  "extra_totals": {
+    "projects": 3,
+    "runs": 3,
+    "cases": 62,
+    "claims": 8,
+    "claims_true": 8,
+    "evidence_supported": 8,
+    "known_total": 8,
+    "known_found": 8,
+    "tokens": 274578,
+    "llm_calls": 27,
+    "reviews": 4
+  },
+  "totals": {
+    "projects": 4,
+    "runs": 15,
+    "cases": 468,
+    "claims": 60,
+    "claims_true": 60,
+    "evidence_supported": 60,
+    "tokens": 4531352,
+    "llm_calls": 174,
+    "reviews": 27
+  }
+}

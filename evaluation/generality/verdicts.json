@@ -1,0 +1,21 @@
+{
+  "reviewed_at": "2026-12-16T22:35:00+08:00",
+  "method": "作者对三条运行最终报告逐条对照实际页面与需求复核；每条主张均有最近一次运行的 FAIL 证据。",
+  "projects": {
+    "D1": {
+      "claims_total": 1,
+      "claims_true": 1,
+      "note": "R2 华氏度转摄氏度使用偏移 30 而不是 32。"
+    },
+    "D2": {
+      "claims_total": 3,
+      "claims_true": 3,
+      "note": "R3 删除目标错、R4 删除未持久化、R5 HTML 注入。"
+    },
+    "D3": {
+      "claims_total": 4,
+      "claims_true": 4,
+      "note": "R2 数量校验、R3 空单价、R4 会员折扣、R5 异步禁用态。"
+    }
+  }
+}

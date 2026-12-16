@@ -8,7 +8,7 @@
 - 正式实验：4 个任务 × 3 种条件（单轮基线、Agent v1、Agent v2）× 3 次重复 = 36 次独立运行；其中 v2 的 12 次是当前版本新跑，基线/v1 使用 `v1.0` tag 的归档数据。
 - 跨项目挑战：同一核心另对温度换算器、任务便签、订单结算三个不同挑战的 Web 项目各做 1 次运行，只新增 profile、driver、测试指南和任务文件。
 
-> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果在 `v1.0` tag，v2 的正式实验在 `v2.0` tag；当前版本在 v2 基础上增加 3 个跨项目挑战项目与结果。
+> 本仓库只包含**代码与实验数据**，不包含报告正文。v1 的代码与结果在 `v1.0` tag，v2 的正式实验在 `v2.0` tag；当前版本（v4.0）在 v2 基础上增加 3 个跨项目挑战项目与结果，并把汇总脚本、原始截图生成脚本一并入库。
 
 ## v2 新增能力
 
@@ -46,6 +46,8 @@ v2（当前版本）的 12 次运行全部完成；v1/基线的 24 次运行来�
 
 三个额外项目共发现 8/8 个已知/预置缺陷、执行 62 个用例；加上主实验，v2 在 4 个项目中累计执行 468 个用例、提交 60 条有失败证据的缺陷主张。三个额外项目各只有 1 次运行、没有基线对照，定位是泛化冒烟，不是完整对照实验。
 
+跨项目汇总：[`evaluation/generality/summary.json`](evaluation/generality/summary.json)（由 `python -m experiments.summarize_generality` 从原始 trace 生成）；人工复核记录在 [`evaluation/generality/verdicts.json`](evaluation/generality/verdicts.json)，已知缺陷在 [`evaluation/generality_ground_truth.json`](evaluation/generality_ground_truth.json)。
+
 ## 重复与证据边界
 
 - v1 与基线结果由 `v1.0` tag 的代码和提示词产生；当前仓库的 v2 增加了 profile、契约、覆盖率、评审和最终一致性检查。报告明确区分归档数据与 v2 新数据，不能把 v1→v2 的全部差异归因于某一个模块。
@@ -65,6 +67,7 @@ tasks/                    T1–T4 主任务与 D1–D3 跨项目任务
 examples/                 温度换算器、任务便签、订单结算三个泛化挑战项目
 evaluation/               v1 的 ground truth、独立复核、评分与人工裁决
 evaluation/v2/            v2 的评分、汇总与报告复核表
+evaluation/generality/    跨项目汇总、已知缺陷与人工复核记录
 results/formal/           v1 与基线的 trace、最终报告、测试代码
 results/formal_v2/        v2 的 trace、最终报告、测试代码
 results/generality_*/     三个额外项目的 trace、最终报告与测试代码
@@ -107,6 +110,8 @@ python -m experiments.run_experiment --out results/formal_v2 --conditions agent 
 python -m experiments.score --runs results/formal_v2 --out evaluation/v2 \
   --overrides evaluation/overrides_v2.json
 python -m experiments.measure_coverage --root results/formal_v2 --out evaluation/coverage_v2.json
+python -m experiments.summarize_generality
+python -m experiments.make_multiproject_figure
 ```
 
 v1 与基线的 24 次运行在 `v1.0` tag；在 `v1.0` 的 checkout 上运行：
@@ -126,4 +131,4 @@ node evaluation/independent_check/verify.cjs
 
 生成测试代码由 Node 在独立运行目录中执行；Agent 的文件工具只能读取当前项目副本，但 Node 本身没有容器级隔离。不要将本仓库直接指向不受信任的模型或生产代码；在真实项目中应使用容器/虚拟机并避免携带凭据。
 
-MIT License，见 [LICENSE](LICENSE)。第三方工具按其许可证使用：Playwright（Apache-2.0）、Node.js、Python、Google Chrome 等；参考论文与文档见报告参考文献。
+MIT License，见 [LICENSE](LICENSE)。第三方工具按其许可证使用：Playwright（Apache-2.0）、Node.js、Python、Google Chrome 等。
